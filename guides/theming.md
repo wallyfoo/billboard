@@ -623,9 +623,11 @@ gutter and section padding, which it reads to line up with the page.
   rules are scoped under `.bb-editor`, the class `billboard_editor`
   puts on the editor's container, so they touch nothing outside the
   editor.
-- A site may change `--bb-edit-accent`, the editor's blue, and nothing
-  else. `editor.css` sets it on `:root`, so set it after importing
-  `editor.css`, in `app.css`.
+- Its colours are neutral greys and one blue, so the bar, the messages,
+  and the outlines belong to no site's design: they read as the tool,
+  whatever the page looks like. A site may change `--bb-edit-accent`,
+  the editor's blue, and nothing else. `editor.css` sets it on `:root`,
+  so set it after importing `editor.css`, in `app.css`.
 - Its shadows are tokens too: `--bb-edit-shadow-popover`, a popover's,
   and `--bb-edit-shadow-palette`, the palette's.
 - Its focus rule rings the editor's own controls in its blue: the bar,
@@ -635,11 +637,10 @@ gutter and section padding, which it reads to line up with the page.
   ring, in `--bb-focus`. Words typed in place ring in two tones: the
   blue, 2px out, with the editor's paper (`--bb-edit-paper`) between
   the ring and the words, so it reads on a dark page or a band.
-- It names Work Sans for its type, and Cormorant Garamond for its
-  glyphs, through `--bb-edit-font` and `--bb-edit-glyph-font`, which
-  it leaves unset, so each falls back to those faces and then to the
-  system's. It ships no font files: a site that loads those faces gets
-  them, and another its own fallbacks.
+- Its type is the system's own sans-serif, and its glyphs the system's
+  serif, through `--bb-edit-font` and `--bb-edit-glyph-font`, which it
+  leaves unset. A site that wants its own faces in the editor sets
+  them. It ships no font files.
 - The palette's glyphs draw with their own utilities, such as
   `bg-bb-glyph-ink` and `border-bb-glyph-line`, from the
   `--bb-edit-glyph-*` tokens, as [Writing a component](writing-a-component.md)

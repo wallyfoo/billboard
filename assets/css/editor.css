@@ -4,28 +4,28 @@
    site, and scoped under .bb-editor, the editor's container
    (Billboard.Editor.Router), so it touches nothing outside the editor.
    The one exception is the page's gutter and section padding, which it
-   reads to line up with the page. Its values are its defaults; a site
-   may change --bb-edit-accent. Its type names Work Sans, and its
-   glyphs Cormorant Garamond, where it reads them, falling back to the
-   system's faces: the editor ships no font files, so a site that loads
-   these faces gets them, and another its own fallbacks. */
+   reads to line up with the page. Its values are its defaults: neutral
+   greys, one blue, and the system's own faces, so the chrome belongs to
+   no site's design and reads as the tool, not the page. A site may
+   change --bb-edit-accent, and --bb-edit-font and --bb-edit-glyph-font
+   for its type. The editor ships no font files. */
 
 :root {
   --bb-edit-accent: #2f6fde;
   --bb-edit-on-accent: #ffffff;
-  --bb-edit-ink: #4a2340;
-  --bb-edit-soft: #665a68;
-  --bb-edit-faint: #d8c6d4;
-  --bb-edit-line: #e7e1e5;
+  --bb-edit-ink: #27272a;
+  --bb-edit-soft: #52525b;
+  --bb-edit-faint: #d4d4d8;
+  --bb-edit-line: #e4e4e7;
   --bb-edit-ground: #ffffff;
-  --bb-edit-ground-alt: #f4eff2;
-  --bb-edit-paper: #faf8f5;
-  --bb-edit-error: #a8462c;
-  --bb-edit-warn: #85600f;
-  --bb-edit-warn-on-ink: #e8b84b;
-  --bb-edit-disabled: #8b8290;
-  --bb-edit-ink-strong: #2e1428;
-  --bb-edit-secondary: #85600f;
+  --bb-edit-ground-alt: #f4f4f5;
+  --bb-edit-paper: #fafafa;
+  --bb-edit-error: #b91c1c;
+  --bb-edit-warn: #b45309;
+  --bb-edit-warn-on-ink: #fbbf24;
+  --bb-edit-disabled: #a1a1aa;
+  --bb-edit-ink-strong: #18181b;
+  --bb-edit-secondary: #52525b;
   --bb-edit-ease: cubic-bezier(0.2, 0, 0.2, 1);
   --bb-edit-duration: 120ms;
   --bb-edit-duration-ui: 200ms;
@@ -33,16 +33,16 @@
   /* Its shadows: a popover's, neutral, and the palette's, tinted with
      its strong ink. */
   --bb-edit-shadow-popover: 0 8px 24px rgb(0 0 0 / 0.18);
-  --bb-edit-shadow-palette: 0 12px 32px rgb(46 20 40 / 0.15), 0 2px 6px rgb(46 20 40 / 0.08);
+  --bb-edit-shadow-palette: 0 12px 32px rgb(24 24 27 / 0.15), 0 2px 6px rgb(24 24 27 / 0.08);
 
   /* The palette's glyphs: small sketches of each section. */
-  --bb-edit-glyph-ink: #4a2340;
-  --bb-edit-glyph-soft: #665a68;
-  --bb-edit-glyph-faint: #d8c6d4;
-  --bb-edit-glyph-paper: #faf8f5;
-  --bb-edit-glyph-accent: #85600f;
-  --bb-edit-glyph-accent-on-ink: #e8b84b;
-  --bb-edit-glyph-line: #e7e1e5;
+  --bb-edit-glyph-ink: #3f3f46;
+  --bb-edit-glyph-soft: #71717a;
+  --bb-edit-glyph-faint: #d4d4d8;
+  --bb-edit-glyph-paper: #fafafa;
+  --bb-edit-glyph-accent: #2f6fde;
+  --bb-edit-glyph-accent-on-ink: #93b4f0;
+  --bb-edit-glyph-line: #e4e4e7;
 }
 
 /* The editor's tokens as Tailwind utilities, for the editor's templates:
@@ -78,8 +78,8 @@
   --color-bb-glyph-accent-on-ink: var(--bb-edit-glyph-accent-on-ink);
   --color-bb-glyph-line: var(--bb-edit-glyph-line);
 
-  --font-bb-edit: var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
-  --font-bb-glyph: var(--bb-edit-glyph-font, "Cormorant Garamond", "Cormorant", Georgia, "Times New Roman", serif);
+  --font-bb-edit: var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  --font-bb-glyph: var(--bb-edit-glyph-font, ui-serif, Georgia, "Times New Roman", serif);
 
   --ease-bb-edit: var(--bb-edit-ease);
 
@@ -89,21 +89,21 @@
 
 /* The editor's own type, at its own sizes, whatever the site's are. */
 @utility bb-edit-type-body {
-  font: 450 16px / 1.65 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 450 16px / 1.65 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   @variant md {
     font-size: 17px;
   }
 }
 @utility bb-edit-type-small {
-  font: 450 14px / 1.55 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 450 14px / 1.55 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
 }
 @utility bb-edit-type-label {
-  font: 600 12px / 1 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 600 12px / 1 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 @utility bb-edit-type-button {
-  font: 600 13px / 1 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 600 13px / 1 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -147,7 +147,7 @@
   top: calc(100% + 8px);
   z-index: 30;
   padding: 4px 7px;
-  font: 600 11px / 1 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 600 11px / 1 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   letter-spacing: 0;
   text-transform: none;
   white-space: nowrap;
@@ -212,7 +212,7 @@
   right: var(--bb-gutter);
   z-index: 6;
   padding: 5px 10px;
-  font: 600 12px / 1.2 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 600 12px / 1.2 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   background: var(--bb-edit-accent);
   color: var(--bb-edit-on-accent);
   cursor: pointer;
@@ -251,7 +251,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  font: 700 13px / 1 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 700 13px / 1 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   background: var(--bb-edit-error);
   color: var(--bb-edit-on-accent);
   pointer-events: none;
@@ -394,7 +394,7 @@
   min-height: 2rem;
   padding: 0 14px 0 11px;
   border-radius: 999px;
-  font: 600 12px / 1 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 600 12px / 1 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   white-space: nowrap;
   background: var(--bb-edit-accent);
   color: var(--bb-edit-on-accent);
@@ -496,7 +496,7 @@
   min-height: 2.75rem;
   padding: 0 14px;
   border: 1px dashed currentColor;
-  font: 600 12px / 1.2 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 600 12px / 1.2 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   letter-spacing: 0.04em;
   color: inherit;
   cursor: pointer;
@@ -572,7 +572,7 @@
   align-items: center;
   gap: 6px 10px;
   margin-top: 12px;
-  font: 500 12px / 1.2 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 500 12px / 1.2 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   color: var(--bb-edit-soft);
 }
 .bb-editor .bb-edit-shows-on select,
@@ -612,7 +612,7 @@
   border-radius: 6px;
   background: var(--bb-edit-ground);
   color: var(--bb-edit-ink);
-  font: 600 12px / 1.2 var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif);
+  font: 600 12px / 1.2 var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
   cursor: pointer;
   transition: background-color var(--bb-edit-duration) var(--bb-edit-ease), color var(--bb-edit-duration) var(--bb-edit-ease);

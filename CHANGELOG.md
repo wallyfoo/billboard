@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.6.2
+
+The page editor's chrome no longer wears one site's design. Nothing
+else changes: there are no migrations, no codegen, and no new Tailwind
+`@source` paths.
+
+### Changed
+
+- The editor's defaults, the `--bb-edit-*` tokens in `editor.css`, are
+  neutral: greys for its ink, lines, and grounds, a plain red for
+  errors, amber for warnings, and its blue, unchanged, for outlines and
+  controls. Its bar, its messages, its buttons, and the palette's
+  glyphs had drawn in plum and gold, one site's colours, on every site.
+- Its type falls back to the system's faces (`ui-sans-serif`,
+  `system-ui`, and on, and `ui-serif` for the glyphs) where it named
+  Work Sans and Cormorant Garamond. A site can still set
+  `--bb-edit-font` and `--bb-edit-glyph-font`.
+
 ## v0.6.1
 
 A site that takes a component out of `components:` no longer breaks

@@ -56,8 +56,8 @@ defmodule Billboard.ThemeCheckTest do
   # touch the site's own pages.
   @editor Path.expand("../../assets/css/editor.css", __DIR__)
 
-  @edit_font ~s|var(--bb-edit-font, "Work Sans", "Helvetica Neue", Arial, sans-serif)|
-  @glyph_font ~s|var(--bb-edit-glyph-font, "Cormorant Garamond", "Cormorant", Georgia, "Times New Roman", serif)|
+  @edit_font ~s|var(--bb-edit-font, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif)|
+  @glyph_font ~s|var(--bb-edit-glyph-font, ui-serif, Georgia, "Times New Roman", serif)|
 
   describe "editor.css" do
     test "reads only the editor's tokens, and the page's gutter and padding" do
