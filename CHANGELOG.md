@@ -1,5 +1,52 @@
 # Changelog
 
+## v0.7.0
+
+A Reviews section can hold reviews typed into the editor, so a site
+can show testimonials without a table or a data module. Nothing
+changes for a site whose data module gives Reviews its rows: those
+still win, and every page draws as it did on 0.6.2. There are no
+migrations, no codegen, and no new Tailwind `@source` paths.
+
+### Added
+
+- `Billboard.Parts.Review`, part name `:review`: a review's `body`
+  (Markdown, up to 600 characters), and an optional `name` ("Who said
+  it") and `meta` ("About them", such as when or for what), each up
+  to 40. Its blank is "Your review", which holds Publish back until
+  it's written over (Parts, "Review").
+- `Billboard.Components.Reviews` has `reviews`, up to 24 of them. The
+  section's bar offers "Add a review", and each review is typed into
+  in place, with its remove and move tools. Open in the editor, every
+  one shows, none hidden behind Show all.
+- `Blocks.review_block/1` takes a `:tools` slot, given each review,
+  and a review's `meta`, a line drawn in place of its date.
+- `Parts.quote_figure/1` takes a `:trailing` slot, drawn after its
+  caption.
+
+### Changed
+
+- `Billboard.Sections.Reviews` draws the section's own reviews unless
+  the site's data module gives it rows (a list, even an empty one),
+  which it draws in their place, as before. A site's rows are never
+  typed into. With neither, it draws nothing, and the editor's
+  stand-in says to choose Add a review.
+- The installer's site, and getting started's, list
+  `Billboard.Components.Reviews` in `components:`.
+
+### Upgrading from 0.6.2
+
+- Move the dependency's tag to `v0.7.0` and run `mix deps.get`.
+  `mix ash.codegen --check` finds nothing to generate: the reviews
+  are stored in the page's version, with its sections, and a section
+  stored before 0.7.0 reads with none.
+- A site that gives Reviews its rows keeps them. A site that wants its
+  editors to write the testimonials instead takes the
+  `%Billboard.Components.Reviews{}` clause out of its data module, so
+  the section draws its own. A site that keeps the clause should know
+  the bar still offers Add a review, and reviews added there don't
+  show while the rows are given.
+
 ## v0.6.2
 
 The page editor's chrome no longer wears one site's design. Nothing
