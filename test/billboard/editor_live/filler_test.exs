@@ -33,7 +33,13 @@ defmodule Billboard.EditorLive.FillerTest do
     test "holds the words a part added in the editor arrives with, and not its address" do
       assert Parts.blank(:action)["label"] == "Your link"
 
-      for text <- ["Your link", "Your point", "Your quote", "What the photograph shows"],
+      for text <- [
+            "Your link",
+            "Your point",
+            "Your quote",
+            "Your review",
+            "What the photograph shows"
+          ],
           do: assert(text in Filler.texts())
 
       refute "/" in Filler.texts()

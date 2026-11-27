@@ -1563,6 +1563,42 @@ defmodule Billboard.EditorLive.SectionEditorTest do
     end
   end
 
+  describe "a Reviews section's own reviews" do
+    # The shop's data module gives Reviews rows; a site without one gives
+    # none, so the section draws its own.
+    defp reviews!(attrs) do
+      put_shop!(data: nil)
+
+      make_live("/", [
+        {"hero", :hero, %{heading: "Everything for the shop"}},
+        {"said", :reviews, attrs}
+      ])
+    end
+
+    test "adds a review, typed over in place, and removes one" do
+      reviews!(%{})
+      lv = open("/", "said")
+
+      lv |> element("#section-add-reviews", "Add a review") |> render_click() |> settled(lv)
+      assert [%{body: "Your review", name: nil}] = content("/", "said").reviews
+
+      edit_words(lv, "reviews.0.body", "Kind and clear.")
+      edit_words(lv, "reviews.0.name", "A parent")
+      assert [%{body: "Kind and clear.", name: "A parent"}] = content("/", "said").reviews
+
+      send_editor(lv, "remove_item", %{"path" => "reviews", "index" => 0})
+      assert content("/", "said").reviews == []
+    end
+
+    test "moves a review" do
+      reviews!(%{reviews: [%{body: "First."}, %{body: "Second."}]})
+      lv = open("/", "said")
+
+      send_editor(lv, "move_item", %{"path" => "reviews", "index" => 1, "dir" => "up"})
+      assert [%{body: "Second."}, %{body: "First."}] = content("/", "said").reviews
+    end
+  end
+
   describe "a Shared section" do
     test "links to the library with it open, by the editor's address" do
       about!()

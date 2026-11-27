@@ -48,9 +48,12 @@ defmodule Billboard.Sections.EmptyTest do
   defp cases(:reviews) do
     review = %{id: "r1", quote: "Lovely.", name: "Client", reviewed_on: ~D[2026-05-01]}
 
+    own = [%{body: "Kind and clear.", name: "A parent"}]
+
     for note <- [nil, "From our visitors."],
+        reviews <- [[], own],
         data <- [nil, [], [review]],
-        do: {%{note: note}, data, []}
+        do: {%{note: note, reviews: reviews}, data, []}
   end
 
   defp cases(:news) do

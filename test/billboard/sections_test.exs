@@ -700,7 +700,7 @@ defmodule Billboard.SectionsTest do
              )
 
       assert text(doc, "#edit-r .bb-edit-stand-in") =~
-               "Reviews · Nothing to show yet: there are no published reviews."
+               "Reviews · Nothing to show yet: it has no reviews. Open it and choose Add a review."
 
       assert has?(doc, "#c.bb-joined")
     end

@@ -87,8 +87,15 @@ and a Fees section, read the fees once, since both clauses read them as
 `:fees`. `Billboard.Data.cached/3` gives the shared read back for the
 section to shape, as `Billboard.Data`'s news example does.
 
-The stock Reviews, News, and Prices sections read their rows this way,
-and their renderers document the fields each row has:
+The stock News and Prices sections read their rows this way, and so
+does Reviews when the data module has a clause for it. Without one,
+Reviews draws the reviews typed into it in the editor
+(`Billboard.Parts.Review`, in the [Parts reference](parts.md#review-billboardpartsreview)),
+which suits testimonials the site's owner writes and approves: they're
+drafted and published with the page. A clause that gives a list, even
+an empty one, wins, and the section's own reviews wait unshown, so
+give Reviews a clause only when the reviews live elsewhere, such as in
+the site's own table. The renderers document the fields each row has:
 [Reviews](https://github.com/wallyfoo/billboard/blob/v0.6.2/lib/billboard/sections/reviews.ex),
 [News](https://github.com/wallyfoo/billboard/blob/v0.6.2/lib/billboard/sections/news.ex),
 and [Prices](https://github.com/wallyfoo/billboard/blob/v0.6.2/lib/billboard/sections/prices.ex).
@@ -714,7 +721,7 @@ these, and a field left out takes the default shown:
 | `:band` | `variant` (`:heading`, `:quote_left`, or `:quote_right`), `eyebrow`, `heading`, `body` (Markdown), `quote`, `action` |
 | `:text_media` | `variant` (`:media_right`, `:media_left`, or `:text_only`), `head` (needed), `body` (Markdown), `actions` (up to two), `photo` (needed unless `:text_only`) |
 | `:details` | `width` (`:standard` or `:narrow`), `head`, `items` (details, up to twelve) |
-| `:reviews` | `head` (headed "What clients say"), `note`, `initial` (6, how many show at first); its rows are the site's data |
+| `:reviews` | `head` (headed "What clients say"), `note`, `initial` (6, how many show at first), `reviews` (its own, up to 24); the site's data, when it gives rows, is drawn in their place |
 | `:news` | `head`, `empty` (the words when there's none), `limit` (2); its rows are the site's data |
 | `:prices` | `head` (none unless given), `body` (Markdown), `actions` (up to one), `note` (Markdown), `group` (one of the site's `:scope` choices, or nil for none), `this_page_only` (false); its rows are the site's data |
 | `:columns` | `variant` (`:even`, `:wide_left`, or `:wide_right`); its two sections are its `children` |

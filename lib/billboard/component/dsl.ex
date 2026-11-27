@@ -117,7 +117,8 @@ defmodule Billboard.Component.Dsl do
             type: :atom,
             doc:
               "The part a part or list edits: `:action`, `:link`, `:head`, `:quote`, " <>
-                "`:point`, or `:detail`, or a site's own part's module (`Billboard.Part`)."
+                "`:review`, `:point`, or `:detail`, or a site's own part's module " <>
+                "(`Billboard.Part`)."
           ],
           except: [
             type: {:list, :atom},

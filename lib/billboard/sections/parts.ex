@@ -114,6 +114,7 @@ defmodule Billboard.Sections.Parts do
   attr :caption_class, :any, default: "mt-6"
   attr :rest, :global
   slot :inner_block, required: true
+  slot :trailing, doc: "drawn in the figure after the attribution, such as an item's tools"
 
   def quote_figure(assigns) do
     ~H"""
@@ -130,6 +131,7 @@ defmodule Billboard.Sections.Parts do
         </span>
         <span :if={@meta}>{@meta}</span>
       </figcaption>
+      {render_slot(@trailing)}
     </figure>
     """
   end
@@ -503,6 +505,14 @@ defmodule Billboard.Sections.Parts do
     ]
   end
 
+  def editor_fields(:review) do
+    [
+      body: [as: :markdown, label: "Review", limit: 400],
+      name: [label: "Who said it", limit: 30],
+      meta: [label: "About them", limit: 30, hint: "Such as when, or for what."]
+    ]
+  end
+
   def editor_fields(:point) do
     [
       title: [label: "Title", limit: 40, accent: true],
@@ -543,13 +553,14 @@ defmodule Billboard.Sections.Parts do
   def blank(:head), do: %{"heading" => "Your heading"}
   def blank(:quote), do: %{"body" => "Your quote"}
   def blank(:point), do: %{"title" => "Your point"}
+  def blank(:review), do: %{"body" => "Your review"}
   def blank(:photo), do: %{"label" => "What the photograph shows"}
 
   def blank(:detail), do: %{"label" => "Your label", "body" => "What a visitor should know."}
   def blank(part) when is_atom(part), do: part |> site_part!() |> Billboard.Part.Info.blank()
 
   @doc "Billboard's own parts, by the names `editor_fields/1` and `blank/1` know them."
-  def parts, do: ~w(action link head quote point photo detail)a
+  def parts, do: ~w(action link head quote review point photo detail)a
 
   @doc """
   The site's own parts (`Billboard.Part`) that its components' editors

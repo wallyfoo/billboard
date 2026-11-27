@@ -19,9 +19,9 @@ Billboard's editor knows how to change each of its own: it reads the
 part's editor fields from `Billboard.Sections.Parts.editor_fields/1`,
 and builds a new one from `Billboard.Sections.Parts.blank/1`.
 
-Billboard has six part modules, and seven names for them
+Billboard has seven part modules, and eight names for them
 (`Billboard.Sections.Parts.parts/0`): `:head`, `:action`, `:link`,
-`:photo`, `:point`, `:detail`, and `:quote`. `:link` has no module of
+`:photo`, `:point`, `:detail`, `:quote`, and `:review`. `:link` has no module of
 its own: it's an action that can only be a link, as a point's is.
 
 What the editor shows depends on how the section draws a field:
@@ -46,9 +46,10 @@ head, is added from the controls header ("Add a heading", from its
 optional action is added and taken away where it's drawn, as above.
 
 A part that sits in a list has `uuid_primary_key :id`, so the stock
-parts that do (the action, the point, and the detail) have one, and the
-head, the photograph, and the quote, which sit alone, don't. Every stock
-part has a primary read, create, update, and destroy action.
+parts that do (the action, the point, the detail, and the review) have
+one, and the head, the photograph, and the quote, which sit alone,
+don't. Every stock part has a primary read, create, update, and destroy
+action.
 [Why the rules exist](why-the-rules-exist.md) says why.
 
 ## Head (`Billboard.Parts.Head`)
@@ -252,7 +253,36 @@ A new quote is `%{"body" => "Your quote"}`.
 the heading's ink, with the `bb-quote` hook, and the name in the
 subheading's. Band holds one, in its quote layouts, and the editor
 leaves it out of the heading layout. Reviews draws each review with
-`quote_figure/1` too, from the rows its data gives, not from this part.
+`quote_figure/1` too, from its own reviews (Review, below) or the rows
+its data gives, not from this part.
+
+## Review (`Billboard.Parts.Review`)
+
+One of a Reviews section's own reviews: a quote that sits in a list,
+with room for a review's length.
+
+| Field | Type | What it's for | Default |
+| --- | --- | --- | --- |
+| `body` | `:string` | what was said, up to 600 characters; required | none |
+| `name` | `:string` | who said it, up to 40 characters | none |
+| `meta` | `:string` | a line about them, such as when or for what, up to 40 characters | none |
+
+| The editor shows | For | How | Limit |
+| --- | --- | --- | --- |
+| Review | `body` | typed in place, as Markdown | 400 |
+| Who said it | `name` | typed in place, as plain words; drawn as "Who said it (optional)" while it's empty | 30 |
+| About them | `meta` | typed in place, as plain words; drawn as "About them (optional)" while it's empty | 30 |
+
+A new review is `%{"body" => "Your review"}`, which the page editor
+warns of until it's written over. The section's bar adds one ("Add a
+review"), up to 24, and each has its tools, to remove it and move it.
+
+`Billboard.Sections.Reviews` draws them through
+`Billboard.Sections.Blocks.review_block/1`, each with `quote_figure/1`:
+one at quote size, or a grid, `initial` at first. In the open section
+every one shows, so none is hidden from the editor. A site whose data
+module gives the section rows draws those in their place
+([Page kinds and bound sections](page-kinds-and-bound-sections.md#data-a-section-draws)).
 
 ## The action's kinds
 

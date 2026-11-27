@@ -197,11 +197,15 @@ defmodule Billboard.Sections.Blocks do
   end
 
   @doc """
-  Curated reviews, attributed by name and date only. Scales from one to many
-  without a carousel: six show at first, and the rest reveal in place.
-  A single review runs at display size.
+  Curated reviews, attributed by name and a line about them. Scales from
+  one to many without a carousel: six show at first, and the rest reveal
+  in place. A single review runs at display size.
 
-  The `head` slot holds the section head.
+  Each review is a map of `id`, `quote`, and optionally `name` and
+  `meta`, a line about them; one with a `reviewed_on` (a `Date`) and no
+  `meta` is dated by its month and year. Each may be a string or the
+  editor's words. The `head` slot holds the section head, and `tools`,
+  given each review, draws its tools in the open section.
   """
   attr :reviews, :list, required: true
   attr :initial, :integer, default: 6
@@ -210,6 +214,7 @@ defmodule Billboard.Sections.Blocks do
   attr :rest, :global
   slot :head
   slot :note
+  slot :tools, doc: "each review's tools, given the review, in the open section"
 
   def review_block(%{reviews: []} = assigns), do: ~H""
 
@@ -226,14 +231,15 @@ defmodule Billboard.Sections.Blocks do
         <Parts.quote_figure
           :for={{review, index} <- Enum.with_index(@reviews)}
           id={"#{@id}-#{review.id}"}
-          class={["py-6", index >= @initial && "hidden"]}
+          class={["py-6", index >= @initial && "hidden", @tools != [] && "bb-edit-item"]}
           data-overflow={index >= @initial}
-          name={review.name}
-          meta={Calendar.strftime(review.reviewed_on, "%B %Y")}
+          name={Map.get(review, :name)}
+          meta={review_meta(review)}
           body_class={["bb-measure", if(@count == 1, do: "bb-type-quote", else: "bb-type-subheading")]}
           caption_class="mt-4"
         >
           {review.quote}
+          <:trailing :if={@tools != []}>{render_slot(@tools, review)}</:trailing>
         </Parts.quote_figure>
       </div>
       <button
@@ -254,4 +260,9 @@ defmodule Billboard.Sections.Blocks do
     </section>
     """
   end
+
+  # A review's line about them, or the month and year of a dated row.
+  defp review_meta(%{meta: meta}) when not is_nil(meta), do: meta
+  defp review_meta(%{reviewed_on: %Date{} = on}), do: Calendar.strftime(on, "%B %Y")
+  defp review_meta(_review), do: nil
 end

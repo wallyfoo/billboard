@@ -44,8 +44,10 @@ defmodule Billboard.Data do
 
   Each stock component that draws rows documents them:
   `Billboard.Sections.Reviews`, `Billboard.Sections.News`, and
-  `Billboard.Sections.Prices`. A site lists each in `components:` only
-  once its module has a clause for it.
+  `Billboard.Sections.Prices`. A site lists News and Prices in
+  `components:` only once its module has a clause for them. Reviews
+  draws the reviews typed into it when there's no clause, so a site
+  whose reviews are written in the editor gives it none.
   """
 
   @doc "A section's data, and what's been read. See the moduledoc."
