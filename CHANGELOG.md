@@ -1,5 +1,53 @@
 # Changelog
 
+## v0.8.0
+
+A site can let its admin make pages in the editor: a name and an
+address, from the page picker, and a page that opens with a hero to
+write over. Nothing changes for a site that doesn't ask for it: every
+page draws as it did on 0.7.0. There is one new column, and no new
+Tailwind `@source` paths.
+
+### Added
+
+- The site's `new_pages:` answer, the kind its made pages take, such
+  as `:free`. A site without it makes none, and `Billboard.Site.new_pages/0`
+  gives `nil`.
+- The page picker's New page, and, on a page made in the editor,
+  Rename and Delete. A new page's address follows its name until typed
+  into, and the editor refuses one that's taken, badly formed, or not
+  sent by the site's router to its catch-all route. Renaming keeps the
+  address, so links to the page keep working.
+- `Billboard.Pages.make_page/2`, `rename_page/3`, and `delete_page/2`.
+  Only a page made in the editor can be renamed or deleted, and the
+  pages a site declares never can.
+- `Billboard.Directory.for_route/2`, the page a route and its path name,
+  and `Billboard.Directory.declared?/1`.
+- `Billboard.PageNotFound`, a 404 for an address no page holds.
+- The "Pages the admin makes" section of Page kinds and bound sections.
+
+### Changed
+
+- `Billboard.Directory.pages/0` lists the made pages, from the cache,
+  before the site's library. A make, rename, or delete refreshes the
+  cache, so they show without a restart.
+- A made page with no version yet opens with a hero.
+- The installer's page LiveView finds its page with
+  `Billboard.Directory.for_route/2`, and raises `Billboard.PageNotFound`
+  for an unmade address on a site with `new_pages:`.
+
+### Upgrading from 0.7.0
+
+- Move the dependency's tag to `v0.8.0` and run `mix deps.get`, then
+  `mix ash.codegen` and `mix ash.migrate`: pages gain a `label` column,
+  empty for every page already stored.
+- A site that wants its admin to make pages answers `new_pages:` with
+  their kind, adds `live "/:slug", <its page LiveView>` as the last
+  route of its public live session, and takes the installer's new
+  `page!/3` and `handle_info/2` into its page LiveView (or runs
+  `mix billboard.install` again and compares). A site that doesn't
+  changes nothing.
+
 ## v0.7.0
 
 A Reviews section can hold reviews typed into the editor, so a site
