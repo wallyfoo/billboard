@@ -50,7 +50,8 @@ defmodule Billboard.Site.Answers do
         categories: [type: {:custom, __MODULE__, :check_words, [:categories]}, default: []]
       ]
     ],
-    example_path: [type: :string, default: "/about"]
+    example_path: [type: :string, default: "/about"],
+    new_pages: [type: {:custom, __MODULE__, :check_new_pages, []}]
   ]
 
   @doc false
@@ -102,6 +103,18 @@ defmodule Billboard.Site.Answers do
           "options gives each component type its fields' offers, such as " <>
             "`[points: [look: [:rows], points: 1..3]]`, not #{inspect(options)}"}
   end
+
+  @doc false
+  def check_new_pages(:library),
+    do:
+      {:error,
+       "`new_pages: :library` names the shared-sections library's kind. Give it a kind " <>
+         "of the site's own, such as `:free`."}
+
+  def check_new_pages(kind) when is_atom(kind), do: {:ok, kind}
+
+  def check_new_pages(other),
+    do: {:error, "`new_pages:` is a kind of page, such as `:free`, not #{inspect(other)}."}
 
   @doc false
   def check_kinds(kinds) do

@@ -475,7 +475,8 @@ defmodule Mix.Tasks.Billboard.InstallTest do
 
       assert page_live =~ "Billboard.Snapshot.page(snapshot, pattern) || Pages.page_for(pattern)"
       assert page_live =~ "same_version?(socket.assigns.version, version)"
-      assert page_live =~ "Billboard.Directory.fetch(pattern)"
+      assert page_live =~ "Billboard.Directory.for_route(route, path)"
+      assert page_live =~ "raise(Billboard.PageNotFound, path: path)"
       refute page_live =~ "fetch!("
       assert page_live =~ "has no billboard page"
       assert page_live =~ "takes parameters"

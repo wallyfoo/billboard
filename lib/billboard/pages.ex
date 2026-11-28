@@ -61,6 +61,47 @@ defmodule Billboard.Pages do
   end
 
   @doc """
+  Renames the page the admin made at `pattern` (`make_page/2`, on the
+  site's domain). Returns `{:ok, page}`, or `{:error, error}` for a page
+  from the site's `pages do … end`, or one that's gone.
+  """
+  def rename_page(pattern, label, opts \\ []) when is_binary(pattern) do
+    with {:ok, page} <- made_page(pattern, opts) do
+      page
+      |> Ash.Changeset.for_update(:rename, %{label: label}, opts)
+      |> Ash.update()
+    end
+  end
+
+  @doc """
+  Deletes the page the admin made at `pattern`, with its live version and
+  its draft. Visitors' requests for its address are then not found.
+  Returns `:ok`, or `{:error, error}` for a page from the site's
+  `pages do … end`, or one that's gone.
+  """
+  def delete_page(pattern, opts \\ []) when is_binary(pattern) do
+    with {:ok, page} <- made_page(pattern, opts) do
+      page
+      |> Ash.Changeset.for_destroy(:unmake, %{}, opts)
+      |> Ash.destroy()
+    end
+  end
+
+  defp made_page(pattern, opts) do
+    case domain().fetch_page(pattern, opts) do
+      {:ok, nil} ->
+        {:error,
+         Ash.Error.Changes.InvalidArgument.exception(
+           field: :pattern,
+           message: "there is no page made in the editor at #{pattern}"
+         )}
+
+      other ->
+        other
+    end
+  end
+
+  @doc """
   Makes `pattern`'s draft if this is the page's first change, then runs
   `fun` with it, as every editor change does. `fun` gets the draft (with
   `sections: :children` loaded) and a map from section key to the draft's

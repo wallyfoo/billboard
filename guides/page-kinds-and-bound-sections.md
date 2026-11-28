@@ -3,8 +3,9 @@
 This guide covers what changes from one page to another: the kinds of
 page a site has and the components each may hold, the data a section
 reads from the site's own resources, the context that says what a page
-is about, replacing a stock component with one of the site's own, and
-writing a page's sections from code, as a site's seeds do.
+is about, pages the admin makes in the editor, replacing a stock
+component with one of the site's own, and writing a page's sections
+from code, as a site's seeds do.
 
 Its example is a site whose fees are kept in one place and shown on
 the fees page and on each service's page, limited to that service.
@@ -47,6 +48,41 @@ end
 
 Here a Fees section may go on the home page, the fees page, and every
 service's page, but not on the terms page or in the library.
+
+## Pages the admin makes
+
+A site whose admins should add pages of their own, without a release,
+gives `use Billboard.Site` the kind those pages take, as
+`new_pages: :free`, and routes `live "/:slug", BillboardPageLive` in
+its public `live_session`, after every other route there, so the
+site's own addresses still win. The installer's `BillboardPageLive`
+draws the made page at the address it's asked for, and answers an
+address with none with `Billboard.PageNotFound`, a 404.
+
+The editor's page picker then ends with New page, which asks for the
+page's name and its address. The address follows the name, as
+"ADHD in girls" takes `/adhd-in-girls`, until it's typed into, and
+must be one word or more, in lowercase letters, numbers, and single
+hyphens. It can't be one of the site's own pages, a word billboard
+keeps for sites' own routes (`Billboard.Page.NewAddress.reserved/0`),
+or an address the router sends anywhere but a route with a parameter,
+so the editor says when the catch-all route is missing. A made page
+opens in the editor with its starter, asked for by its address like
+any other page, and with the hero's placeholder when the starter gives
+it nothing, and goes on the site when it's first published.
+
+A made page is listed after the site's own, oldest first, and before
+the library (`Billboard.Directory`). Its kind is `new_pages:`, so it
+holds the components that kind may, and it can be renamed or deleted
+from the picker, which no page in `pages do … end` can. Renaming keeps
+its address, so links to it keep working; deleting it deletes its
+versions, and its address stops opening a page. A link to it in the
+site's menu is the site's own to change.
+
+From code, `make_page/2`, `rename_page/3`, and `delete_page/2` on the
+site's domain do the same, each with an actor or `authorize?: false`.
+The page record keeps the name in `label`, a column the upgrade's
+codegen adds.
 
 ## Data a section draws
 

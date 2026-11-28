@@ -50,7 +50,7 @@ defmodule Billboard.EditorLive do
 
   alias Billboard.{Catalogue, Context, Directory, Editor, Layout, Pages, Resolver, Rules}
   alias Billboard.Editor.Components
-  alias Billboard.EditorLive.{Filler, Palette, SectionEditor}
+  alias Billboard.EditorLive.{Filler, PageMaker, Palette, SectionEditor}
   alias Billboard.Sections
   alias Billboard.Sections.{EditorFields, Words}
   alias Phoenix.LiveView.JS
@@ -74,6 +74,8 @@ defmodule Billboard.EditorLive do
      socket
      |> assign(:page_title, "Pages")
      |> assign(:pages, Directory.pages())
+     |> assign(:new_pages?, not is_nil(Billboard.Site.new_pages()))
+     |> assign(:page_form, nil)
      |> assign(page: nil, draft: nil, version: nil, issues: [], errors: [])
      |> assign(library: [], library_version: nil, palette: [], adding_at: nil)
      |> assign(drafts: MapSet.new(), shared_uses: %{}, glyphs: Palette.glyphs())
@@ -102,7 +104,7 @@ defmodule Billboard.EditorLive do
         else:
           socket
           |> follow(page)
-          |> assign(page: page, open: nil, adding_at: nil)
+          |> assign(page: page, open: nil, adding_at: nil, page_form: nil)
           |> assign(:context, Context.sample(page))
           |> load_page()
 
@@ -305,13 +307,81 @@ defmodule Billboard.EditorLive do
     {:noreply, socket |> load_page(quiet: true) |> push_event("words:reset", %{})}
   end
 
+  # Making a page, or renaming or deleting one the admin made
+  # (`PageMaker`). A page made opens in the editor; a page deleted leaves
+  # it for the home page.
+  def handle_event("new_page", _params, %{assigns: %{new_pages?: true}} = socket),
+    do: {:noreply, assign(socket, :page_form, PageMaker.make())}
+
+  def handle_event("rename_page", _params, %{assigns: %{page: %{made: true} = page}} = socket),
+    do: {:noreply, assign(socket, :page_form, PageMaker.rename(page))}
+
+  def handle_event("close_page_form", _params, socket) do
+    socket = assign(socket, :page_form, nil)
+    {:noreply, focus(socket, ["page-picker-toggle"])}
+  end
+
+  def handle_event(
+        "page_form",
+        %{"page" => params} = all,
+        %{assigns: %{page_form: %{} = form}} = socket
+      ) do
+    params = Map.put(params, "_target", all["_target"])
+    {:noreply, assign(socket, :page_form, PageMaker.change(form, params))}
+  end
+
+  def handle_event(
+        "save_page",
+        %{"page" => params},
+        %{assigns: %{page_form: %{} = form}} = socket
+      ) do
+    # The address is taken as the form shows it.
+    form = PageMaker.change(%{form | follows?: false}, params)
+
+    with {:ok, form} <- PageMaker.check(form, socket.router),
+         {:ok, page} <- save_page(form, socket) do
+      message =
+        if form.mode == :make,
+          do: "Made #{page.label}. Fill it in, then publish it to put it on the site.",
+          else: "Renamed it #{page.label}."
+
+      {:noreply,
+       socket
+       |> assign(pages: Directory.pages(), page_form: nil)
+       |> put_flash(:info, message)
+       |> rename_open_page(form, page)
+       |> push_patch(to: socket.assigns.editor_path.(page.pattern, []))}
+    else
+      {:error, %{mode: _} = form} ->
+        {:noreply, assign(socket, :page_form, form)}
+
+      {:error, error} ->
+        {:noreply, assign(socket, :page_form, PageMaker.refused(form, error))}
+    end
+  end
+
+  def handle_event("delete_page", _params, %{assigns: %{page: %{made: true} = page}} = socket) do
+    case Pages.delete_page(page.pattern, actor: actor(socket)) do
+      :ok ->
+        {:noreply,
+         socket
+         |> assign(pages: Directory.pages(), page_form: nil)
+         |> put_flash(:info, "Deleted #{page.label}. Its address no longer opens a page.")
+         |> push_patch(to: socket.assigns.editor_path.(home().pattern, []))}
+
+      {:error, error} ->
+        {:noreply, put_flash(socket, :error, message(error))}
+    end
+  end
+
   # The site's own pages send events of their own, such as a filter's,
   # which the editor draws and does nothing with
   # (`Billboard.Site.page_events/0`). One of the editor's own events
   # (`@handled`) with parameters no clause above takes, or any other
   # event, is a mistake, so it's said, not swallowed.
   @handled ~w(open_section close_section mode palette close_palette add_section
-              remove_section move swap_columns commit discard)
+              remove_section move swap_columns commit discard new_page rename_page
+              page_form save_page delete_page)
 
   def handle_event(event, params, socket) when event in @handled do
     Logger.warning(
@@ -748,6 +818,19 @@ defmodule Billboard.EditorLive do
 
   defp actor(socket), do: socket.assigns.current_scope.user
 
+  defp save_page(%{mode: :make} = form, socket),
+    do: domain().make_page(%{pattern: form.address, label: form.label}, actor: actor(socket))
+
+  defp save_page(%{mode: :rename} = form, socket),
+    do: Pages.rename_page(form.pattern, form.label, actor: actor(socket))
+
+  # A rename leaves the editor on the same page, which `handle_params/3`
+  # wouldn't read again, so the page it holds takes its new name here.
+  defp rename_open_page(socket, %{mode: :rename}, page),
+    do: assign(socket, :page, %{socket.assigns.page | label: page.label})
+
+  defp rename_open_page(socket, _form, _page), do: socket
+
   ## Rendering
 
   @impl true
@@ -768,7 +851,10 @@ defmodule Billboard.EditorLive do
       draft={@draft}
       errors={@errors}
       mode={@mode}
+      new_pages?={@new_pages?}
     />
+
+    <PageMaker.panel :if={@page_form} form={@page_form} />
 
     <div
       :if={@mode == :edit and @page_issues != []}
@@ -944,6 +1030,7 @@ defmodule Billboard.EditorLive do
   attr :draft, :map, required: true, doc: "the page's draft, or nil"
   attr :errors, :list, required: true
   attr :mode, :atom, values: [:edit, :view], required: true
+  attr :new_pages?, :boolean, default: false
   attr :back, :any, required: true, doc: "where the back link goes, as `{words, path}`"
 
   attr :editor_path, {:fun, 2},
@@ -973,7 +1060,13 @@ defmodule Billboard.EditorLive do
         <span aria-hidden="true">‹</span> {elem(@back, 0)}
       </.link>
 
-      <.page_picker pages={@pages} page={@page} drafts={@drafts} editor_path={@editor_path} />
+      <.page_picker
+        pages={@pages}
+        page={@page}
+        drafts={@drafts}
+        editor_path={@editor_path}
+        new_pages?={@new_pages?}
+      />
 
       <div class="flex min-w-0 items-center gap-2">
         <span
@@ -1145,9 +1238,11 @@ defmodule Billboard.EditorLive do
   attr :page, :map, required: true
   attr :drafts, :any, required: true
   attr :editor_path, {:fun, 2}, required: true
+  attr :new_pages?, :boolean, default: false
 
   # Every page, with a dot for those with changes, and the library
-  # last, after a rule. A pick moves the editor to that page, which closes
+  # last, after a rule. On a site that makes pages, New page follows
+  # the list, and a made page that's open can be renamed or deleted. A pick moves the editor to that page, which closes
   # the menu: LiveView puts its `open` back as the server drew it.
   defp page_picker(assigns) do
     ~H"""
@@ -1206,10 +1301,46 @@ defmodule Billboard.EditorLive do
             </.link>
           </li>
         </ol>
+        <div :if={@new_pages?} class="mt-2 grid border-t border-bb-edit-line pt-2">
+          <button
+            id="page-new"
+            type="button"
+            phx-click={JS.remove_attribute("open", to: "#page-picker") |> JS.push("new_page")}
+            class={picker_action()}
+          >
+            <Components.icon name="hero-plus-mini" class="size-4" /> New page
+          </button>
+          <button
+            :if={@page.made}
+            id="page-rename"
+            type="button"
+            phx-click={JS.remove_attribute("open", to: "#page-picker") |> JS.push("rename_page")}
+            class={picker_action()}
+          >
+            <Components.icon name="hero-pencil-mini" class="size-4" /> Rename {@page.label}
+          </button>
+          <button
+            :if={@page.made}
+            id="page-delete"
+            type="button"
+            phx-click={JS.remove_attribute("open", to: "#page-picker") |> JS.push("delete_page")}
+            data-confirm={"Delete #{@page.label}? Its address stops opening a page, and this can't be undone."}
+            class={[picker_action(), "text-bb-edit-error hover:text-bb-edit-error"]}
+          >
+            <Components.icon name="hero-trash-mini" class="size-4" /> Delete {@page.label}
+          </button>
+        </div>
       </nav>
     </details>
     """
   end
+
+  defp picker_action,
+    do: [
+      "bb-edit-type-small flex min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap px-4 text-left",
+      "text-bb-edit-soft transition-colors duration-[var(--bb-edit-duration)] ease-bb-edit",
+      "hover:bg-bb-edit-line/40 hover:text-bb-edit-ink"
+    ]
 
   defp fixes([_one]), do: "1 thing needs fixing"
   defp fixes(errors), do: "#{length(errors)} things need fixing"

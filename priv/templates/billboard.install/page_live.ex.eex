@@ -8,6 +8,12 @@ defmodule <%= inspect(@page_live) %> do
   whose route takes parameters, such as `/items/:slug`, draws data of
   its own, so it needs a LiveView of its own. A publish redraws the page
   for everyone reading it.
+
+  On a site whose admins make pages in the editor (`new_pages:` in
+  `use Billboard.Site`), route `live "/:slug", BillboardPageLive` here
+  too, after every other route in the session, and it draws the made
+  page at that address, or a 404 for an address with none
+  (`Billboard.PageNotFound`).
   """
   use <%= @web %>, :live_view
 
@@ -22,7 +28,7 @@ defmodule <%= inspect(@page_live) %> do
   @impl true
   def handle_params(_params, uri, socket) do
     %URI{path: path, host: host} = URI.parse(uri)
-    pattern = pattern!(socket.router, path, host)
+    pattern = page!(socket.router, path, host).pattern
 
     {:noreply,
      socket
@@ -32,9 +38,18 @@ defmodule <%= inspect(@page_live) %> do
 
   # Every publish refreshes billboard's cache, and every open page hears
   # it, so a page reads its data again only when its own version has
-  # changed, and takes the library afresh only when the library has.
+  # changed, and takes the library afresh only when the library has. A
+  # made page that's been deleted stays as it was until the visitor
+  # leaves or reloads, which finds it gone.
   @impl true
   def handle_info({:pages_updated, _node, snapshot}, socket) do
+    case Billboard.Directory.fetch(socket.assigns.pattern) do
+      nil -> {:noreply, socket}
+      _page -> {:noreply, refresh(socket, snapshot)}
+    end
+  end
+
+  defp refresh(socket, snapshot) do
     pattern = socket.assigns.pattern
     version = Billboard.Snapshot.page(snapshot, pattern) || Pages.page_for(pattern)
     library = Billboard.Snapshot.page(snapshot, nil) || Pages.page_for(nil)
@@ -49,7 +64,7 @@ defmodule <%= inspect(@page_live) %> do
         do: socket,
         else: load(socket, version)
 
-    {:noreply, socket}
+    socket
   end
 
   # guide:render
@@ -88,20 +103,29 @@ defmodule <%= inspect(@page_live) %> do
   end
   # guide:end
 
-  # The route pattern of the page at `path`, which is its billboard
-  # page's: `/` for the home page.
-  defp pattern!(router, path, host) do
-    with %{route: pattern} <- Phoenix.Router.route_info(router, "GET", path, host),
-         %Billboard.Directory.Page{} <- Billboard.Directory.fetch(pattern) do
-      pattern
+  # The billboard page at `path`: the page for its route, such as `/`
+  # for the home page, or, on the catch-all route, the made page there.
+  defp page!(router, path, host) do
+    with %{route: route} <- Phoenix.Router.route_info(router, "GET", path, host),
+         %Billboard.Directory.Page{} = page <- Billboard.Directory.for_route(route, path) do
+      page
     else
-      _ ->
-        raise ArgumentError,
-              "#{inspect(__MODULE__)} draws #{path}, but the site has no billboard page " <>
-                "for its route. Add one to the `pages` block of " <>
-                "#{inspect(Billboard.Site.get!())}, as `page \"/about\", \"About\", " <>
-                "kind: :free`, with the route's pattern, or route #{path} elsewhere."
+      %{route: route} when is_binary(route) ->
+        if Billboard.Site.new_pages() && String.contains?(route, ":"),
+          do: raise(Billboard.PageNotFound, path: path),
+          else: unrouted!(path)
+
+      _none ->
+        unrouted!(path)
     end
+  end
+
+  defp unrouted!(path) do
+    raise ArgumentError,
+          "#{inspect(__MODULE__)} draws #{path}, but the site has no billboard page " <>
+            "for its route. Add one to the `pages` block of " <>
+            "#{inspect(Billboard.Site.get!())}, as `page \"/about\", \"About\", " <>
+            "kind: :free`, with the route's pattern, or route #{path} elsewhere."
   end
 
   # A published version never changes, so its id, status, and timestamp

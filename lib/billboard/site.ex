@@ -30,7 +30,8 @@ defmodule Billboard.Site do
           page_events: ~w(filter),
           kinds: [faq: [:free, :service]],
           palette: [hints: [faq: "Questions, each with its answer."], categories: [content: "Words"]],
-          example_path: "/about"
+          example_path: "/about",
+          new_pages: :free
 
         pages do
           page "/", "Home", kind: :free, title: "A title for the browser"
@@ -98,6 +99,11 @@ defmodule Billboard.Site do
     * `example_path` is a page on the site, which the editor's hints and
       one of its messages give as an example. It's `"/about"` unless the
       site says.
+    * `new_pages` is the kind of the pages admins make in the editor, at
+      addresses of one word or more, such as `/adhd-in-girls`, which the
+      site's router sends to a catch-all route (Page kinds, "Pages the
+      admin makes"). Without it, the editor makes none, and the site's
+      pages are the ones in `pages do … end`.
 
   The site module answers with its options, never with functions that
   call the site's other modules. Billboard reads the modules an answer
@@ -132,8 +138,8 @@ defmodule Billboard.Site do
 
   ## Overriding in tests
 
-  A test can override the surfaces, offers, options, rules, kinds, and
-  palette under the site module's key in its application's env:
+  A test can override the surfaces, offers, options, rules, kinds,
+  palette, and `new_pages` under the site module's key in its application's env:
 
       config :my_site, MySite.Billboard,
         surfaces: [%{name: "bg", label: "Background"}, %{name: "night", label: "Night"}],
@@ -141,6 +147,7 @@ defmodule Billboard.Site do
         options: [points: [look: [:rows, :cards]]],
         rules: [MyTest.GroundRule]
 
+  `:new_pages` replaces the site's, and `nil` turns it off.
   `:surfaces` replaces the whole list, and its first is the page's own.
   With it, `:offered` is the whole offer, since the site's names wouldn't
   be among the test's. Without it, `:offered` is merged over the site's
@@ -160,8 +167,8 @@ defmodule Billboard.Site do
   they're enough for components, surfaces, and site options. Pages,
   resources, and the engine need the rest, which `use Billboard.Site`
   defines. A hand-written site that leaves out `actions/0`, `context/0`,
-  `data/0`, `layout/0`, `page_events/0`, `kinds/0`, `palette/0`, or
-  `example_path/0` reads as one that gave none (`actions/0` and the rest
+  `data/0`, `layout/0`, `page_events/0`, `kinds/0`, `palette/0`,
+  `example_path/0`, or `new_pages/0` reads as one that gave none (`actions/0` and the rest
   below).
   """
 
@@ -245,6 +252,9 @@ defmodule Billboard.Site do
   @doc ~S|A page on the site, as the editor's hints give one, such as "/about".|
   @callback example_path() :: String.t()
 
+  @doc "The kind of the pages admins make in the editor, or nil when they make none."
+  @callback new_pages() :: atom() | nil
+
   @optional_callbacks pages: 0,
                       resources: 0,
                       domain: 0,
@@ -258,6 +268,7 @@ defmodule Billboard.Site do
                       data: 0,
                       layout: 0,
                       page_events: 0,
+                      new_pages: 0,
                       kinds: 0,
                       palette: 0,
                       example_path: 0
@@ -369,6 +380,10 @@ defmodule Billboard.Site do
       @impl Billboard.Site
       def example_path, do: @billboard_answers[:example_path]
 
+      @impl Billboard.Site
+      def new_pages,
+        do: Keyword.get(__billboard_env__(), :new_pages, @billboard_answers[:new_pages])
+
       @doc false
       def __billboard_env__, do: Application.get_env(unquote(otp_app), __MODULE__, [])
 
@@ -392,7 +407,8 @@ defmodule Billboard.Site do
                      page_events: 0,
                      kinds: 0,
                      palette: 0,
-                     example_path: 0
+                     example_path: 0,
+                     new_pages: 0
     end
   end
 
@@ -473,6 +489,13 @@ defmodule Billboard.Site do
   @doc "Like `starter/1`, but raises when what the starter reads can't be read."
   @spec starter!(pattern()) :: struct()
   def starter!(pattern), do: call!(:starter!, [pattern], "Give it `use Billboard.Site`.")
+
+  @doc """
+  The kind of the pages admins make in the editor (`new_pages:`), or nil
+  for a site whose pages are all in its `pages` section.
+  """
+  @spec new_pages() :: atom() | nil
+  def new_pages, do: optional(:new_pages, nil)
 
   @doc "The DOM ids the site's own markup uses, each list empty for a site that doesn't say."
   @spec reserved_ids() :: reserved_ids()

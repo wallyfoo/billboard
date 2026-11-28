@@ -25,6 +25,10 @@ defmodule Billboard.Domain do
       or `{:ok, nil}`.
     * `create_page(%{pattern: pattern}, opts)`: makes a page's record.
       `ensure_page/2`, below, makes it only if it has none.
+    * `make_page(%{pattern: pattern, label: label}, opts)`: makes a page
+      as the admin does in the editor, on a site with `new_pages:`, at
+      an address `Billboard.Page.NewAddress` allows. `rename_page/3` and
+      `delete_page/2`, below, change it.
 
   On versions (`Billboard.Version`):
 
@@ -69,6 +73,8 @@ defmodule Billboard.Domain do
   And, from `Billboard.Pages`: `put_page(pattern, sections, opts)`,
   which makes a page hold exactly `sections` and publishes it, for seeds
   (the page kinds guide's "Pages from code" has a worked example);
+  `rename_page(pattern, label, opts)` and `delete_page(pattern, opts)`,
+  for a page the admin made, the second deleting its versions too;
   `migrate_sections(from, to, opts)`, which moves every stored section
   of the component `from`, live, drafted, and in the library, to the
   component `to`, an atom, or as a function of its stored fields says,
@@ -98,6 +104,7 @@ defmodule Billboard.Domain do
           define :fetch_library_page, action: :library, not_found_error?: false
           define :fetch_page, action: :by_pattern, args: [:pattern], not_found_error?: false
           define :create_page, action: :create
+          define :make_page, action: :make
         end
 
         resource unquote(resources[:version]) do
@@ -130,6 +137,12 @@ defmodule Billboard.Domain do
 
       @doc "See `Billboard.Pages.change_draft/3`."
       defdelegate change_draft(pattern, fun, opts \\ []), to: Billboard.Pages
+
+      @doc "See `Billboard.Pages.rename_page/3`."
+      defdelegate rename_page(pattern, label, opts \\ []), to: Billboard.Pages
+
+      @doc "See `Billboard.Pages.delete_page/2`."
+      defdelegate delete_page(pattern, opts \\ []), to: Billboard.Pages
 
       @doc "See `Billboard.Pages.put_page/3`."
       defdelegate put_page(pattern, sections, opts \\ []), to: Billboard.Pages

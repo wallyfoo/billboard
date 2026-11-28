@@ -15,6 +15,14 @@ defmodule Billboard.Page do
   A page's record is made on its first edit (`Billboard.Pages.ensure_page/2`),
   so a page that has never been edited has none, and visitors see its
   starter. Anyone may read a page's record, and any actor make one.
+
+  A page the admin makes in the editor (`Billboard.Pages.make_page/2`,
+  on a site with `new_pages:`) is a record with a `label`, what the
+  admin calls it, made by `:make` at an address `Billboard.Page.NewAddress`
+  allows. Only such a page may be renamed (`:rename`) or deleted
+  (`:unmake`), which deletes its versions with it. Each of the three
+  refreshes `Billboard.Cache`, whose snapshot lists the made pages
+  (`Billboard.Directory`).
   """
 
   @doc false
@@ -23,6 +31,7 @@ defmodule Billboard.Page do
     site = Billboard.Resource.site!(opts, __CALLER__, :page)
     table = Keyword.get(opts, :table, "billboard_pages")
     pattern = Macro.var(:pattern, nil)
+    label = Macro.var(:label, nil)
 
     quote do
       require unquote(site.module)
@@ -31,7 +40,8 @@ defmodule Billboard.Page do
         otp_app: unquote(site.otp_app),
         domain: unquote(site.domain),
         data_layer: AshPostgres.DataLayer,
-        authorizers: [Ash.Policy.Authorizer]
+        authorizers: [Ash.Policy.Authorizer],
+        simple_notifiers: [Billboard.Notifier]
 
       @persist {:billboard_resource, :page}
 
@@ -62,10 +72,37 @@ defmodule Billboard.Page do
           filter expr(unquote(pattern) == ^arg(:pattern))
         end
 
+        read :made do
+          description "The pages the admin made in the editor, oldest first."
+          filter expr(not is_nil(unquote(label)))
+          prepare build(sort: [inserted_at: :asc, id: :asc])
+        end
+
         create :create do
           primary? true
           description "A builder page, or, with no pattern, the shared-sections library."
           accept [:pattern]
+        end
+
+        create :make do
+          description "A page the admin makes in the editor, at its address, with its name."
+          accept [:pattern, :label]
+          require_attributes [:pattern, :label]
+          validate Billboard.Page.NewAddress
+        end
+
+        update :rename do
+          description "Renames a page the admin made."
+          accept [:label]
+          require_attributes [:label]
+          require_atomic? false
+          validate Billboard.Page.Made
+        end
+
+        destroy :unmake do
+          description "Deletes a page the admin made, and its versions with it."
+          require_atomic? false
+          validate Billboard.Page.Made
         end
       end
 
@@ -74,7 +111,7 @@ defmodule Billboard.Page do
           authorize_if always()
         end
 
-        policy action_type(:create) do
+        policy action_type([:create, :update, :destroy]) do
           authorize_if actor_present()
         end
       end
@@ -83,6 +120,11 @@ defmodule Billboard.Page do
         uuid_primary_key :id
 
         attribute :pattern, :string, public?: true
+
+        attribute :label, :string do
+          public? true
+          constraints max_length: 60, trim?: true, allow_empty?: false
+        end
 
         timestamps()
       end

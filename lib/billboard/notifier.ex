@@ -11,8 +11,11 @@ defmodule Billboard.Notifier do
   If telling them fails, the cache is emptied instead, so the next read
   rebuilds it rather than serving an old page.
 
-  It belongs only on the version and section resources billboard writes,
-  which carry it already. On a site's own resource it fails, and logs
+  A page the admin makes, renames, or deletes refreshes the cache too,
+  since the snapshot lists the made pages.
+
+  It belongs only on the page, version, and section resources billboard
+  writes, which carry it already. On a site's own resource it fails, and logs
   that the site wants `Billboard.CacheNotifier` there instead.
   """
   use Ash.Notifier
@@ -20,6 +23,10 @@ defmodule Billboard.Notifier do
   require Logger
 
   alias Billboard.Cache
+
+  # The actions after which visitors' pages change: a version made live,
+  # and a page the admin made, renamed, or deleted.
+  @refreshes [version: :make_live, page: :make, page: :rename, page: :unmake]
 
   @impl true
   def notify(%Ash.Notifier.Notification{resource: resource, action: action, data: data}) do
@@ -33,7 +40,7 @@ defmodule Billboard.Notifier do
           {:page_draft_changed, pattern}
         )
 
-        if kind == :version and action.name == :make_live, do: Cache.refresh()
+        if {kind, action.name} in @refreshes, do: Cache.refresh()
         :ok
 
       {:ok, nil} ->
@@ -52,6 +59,8 @@ defmodule Billboard.Notifier do
   # in a transaction fails, Ash leaves the notifications of the writes it
   # rolled back queued in the process, and sends them with the next action
   # that process runs, even a plain read, for records that never existed.
+  defp page(:page, _resource, page), do: {:ok, page}
+
   defp page(:version, resource, version),
     do:
       Ash.get(Billboard.Resource.related(resource, :page), version.page_id,

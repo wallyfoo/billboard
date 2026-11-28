@@ -2,7 +2,8 @@ defmodule Billboard.Snapshot do
   @moduledoc """
   What each builder page shows visitors, read in one go: its live
   version, with its sections and their children, once it has been
-  committed (`pages`), and its starter until then (`starters`).
+  committed (`pages`), and its starter until then (`starters`), and the
+  pages the admin made in the editor (`made`, `Billboard.Directory`).
   `Billboard.Cache` holds one.
 
   Starters are built here, once per snapshot, rather than on every
@@ -23,13 +24,14 @@ defmodule Billboard.Snapshot do
 
   alias Billboard.Directory
 
-  defstruct pages: %{}, starters: %{}
+  defstruct pages: %{}, starters: %{}, made: []
 
   @type pattern :: String.t() | nil
 
   @type t :: %__MODULE__{
           pages: %{pattern() => struct()},
-          starters: %{pattern() => struct()}
+          starters: %{pattern() => struct()},
+          made: [Billboard.Directory.Page.t()]
         }
 
   @doc """
@@ -44,18 +46,36 @@ defmodule Billboard.Snapshot do
       )
 
     Enum.each(live, fn {pattern, version} -> warn_retired(pattern, version) end)
+    made = made()
 
     %__MODULE__{
       pages: live,
+      made: made,
       starters:
         for(
-          %{pattern: pattern} <- Directory.pages(),
+          %{pattern: pattern} <- Directory.with_made(Billboard.Site.pages(), made),
           not Map.has_key?(live, pattern),
           {:ok, starter} <- [starter(pattern)],
           into: %{},
           do: {pattern, starter}
         )
     }
+  end
+
+  # The pages the admin made, on a site that makes them.
+  defp made do
+    case Billboard.Site.new_pages() do
+      nil ->
+        []
+
+      kind ->
+        Billboard.Site.resource!(:page)
+        |> Ash.Query.for_read(:made)
+        |> Ash.read!(authorize?: false)
+        |> Enum.map(
+          &%Directory.Page{pattern: &1.pattern, label: &1.label, kind: kind, made: true}
+        )
+    end
   end
 
   defp warn_retired(pattern, version) do

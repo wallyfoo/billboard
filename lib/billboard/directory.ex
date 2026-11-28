@@ -5,12 +5,53 @@ defmodule Billboard.Directory do
   library is `nil`. A page's `kind` decides which components it may use
   (`Billboard.Catalogue`), and a fixed page lists the sections it must
   have, in order (`Billboard.Directory.Page`).
+
+  On a site with `new_pages:`, the pages the admin made in the editor
+  (`Billboard.Pages.make_page/2`) follow the site's own, oldest first,
+  before the library. They come from `Billboard.Cache`'s snapshot, so
+  listing them reads no database while the cache is full. The site's
+  catch-all route finds one by its address (`for_route/2`).
   """
   alias Billboard.Directory.Page
 
-  @doc "Every page, in the order the admin lists them."
+  @doc "Every page, in the order the admin lists them: the site's own, then the made ones, then the library."
   @spec pages() :: [Page.t()]
-  def pages, do: Billboard.Site.pages()
+  def pages do
+    case Billboard.Site.new_pages() do
+      nil -> Billboard.Site.pages()
+      _kind -> with_made(Billboard.Site.pages(), Billboard.Cache.snapshot().made)
+    end
+  end
+
+  @doc false
+  # The site's pages with `made` among them, before the library.
+  # `Billboard.Snapshot` builds its starters from this, since it can't
+  # read the cache it's building.
+  def with_made(pages, []), do: pages
+
+  def with_made(pages, made) do
+    {library, own} = Enum.split_with(pages, &is_nil(&1.pattern))
+    own ++ made ++ library
+  end
+
+  @doc "Whether `pattern` is one of the site's own pages, in its `pages do … end`."
+  @spec declared?(String.t() | nil) :: boolean()
+  def declared?(pattern), do: Enum.any?(Billboard.Site.pages(), &(&1.pattern == pattern))
+
+  @doc """
+  The page a visitor's request is for, given the pattern of the route
+  it matched and its path: the site's page for that route, or, on its
+  catch-all route (such as `live "/:slug", PageLive`), the made page at
+  that path. `nil` when it's neither, which the site's page draws as
+  not found (`Billboard.PageNotFound`).
+  """
+  @spec for_route(String.t(), String.t()) :: Page.t() | nil
+  def for_route(route, path) do
+    case fetch(route) do
+      %Page{made: false} = page -> page
+      _none -> Enum.find(pages(), &(&1.made and &1.pattern == path))
+    end
+  end
 
   @doc "The page for route `pattern` (`nil` for the library), or `nil`."
   @spec fetch(String.t() | nil) :: Page.t() | nil

@@ -42,6 +42,12 @@ defmodule Billboard.Starter do
 
   A site that names no starter starts every page as an empty version of
   its own version resource, which it names in `resources:`.
+
+  A page the admin made in the editor (`new_pages:`) is asked of the
+  starter like any other, by its address, such as `"/adhd-in-girls"`.
+  When the starter gives it no sections, and the site has a `:hero`
+  component, it opens with the hero's placeholder, whose words hold
+  Publish back until they're typed over.
   """
 
   @doc "The starter of the page at `pattern`. Never raises."
@@ -57,17 +63,55 @@ defmodule Billboard.Starter do
   # site is configured.
 
   @doc false
-  def version(nil, _pattern, site), do: empty(site)
-  def version(starter, pattern, _site), do: starter.version(pattern)
+  def version(nil, pattern, site), do: opened(empty(site), pattern, site)
+  def version(starter, pattern, site), do: opened(starter.version(pattern), pattern, site)
 
   @doc false
-  def version!(nil, _pattern, site), do: empty(site)
+  def version!(nil, pattern, site), do: opened(empty(site), pattern, site)
 
-  def version!(starter, pattern, _site) do
-    if Code.ensure_loaded?(starter) and function_exported?(starter, :version!, 1),
-      do: starter.version!(pattern),
-      else: starter.version(pattern)
+  def version!(starter, pattern, site) do
+    version =
+      if Code.ensure_loaded?(starter) and function_exported?(starter, :version!, 1),
+        do: starter.version!(pattern),
+        else: starter.version(pattern)
+
+    opened(version, pattern, site)
   end
+
+  # A page the admin made (any pattern the site's `pages` don't name,
+  # on a site with `new_pages:`) opens with the site's hero, as the
+  # rules want, when its starter gives it no sections: the hero's
+  # placeholder, whose words are filler until they're typed over.
+  defp opened(%{sections: []} = version, pattern, site) when is_binary(pattern) do
+    if made?(pattern, site) and hero?(site) do
+      hero = Billboard.Component.build!(:hero, Billboard.SiteOptions.placeholder(:hero))
+      section = site.resources()[:section]
+
+      %{
+        version
+        | sections: [
+            struct!(section,
+              key: "hero",
+              position: 0,
+              children: [],
+              content: %Ash.Union{type: :hero, value: hero}
+            )
+          ]
+      }
+    else
+      version
+    end
+  end
+
+  defp opened(version, _pattern, _site), do: version
+
+  defp made?(pattern, site) do
+    function_exported?(site, :new_pages, 0) and not is_nil(site.new_pages()) and
+      not Enum.any?(site.pages(), &(&1.pattern == pattern))
+  end
+
+  defp hero?(site),
+    do: Enum.any?(site.components(), &(Billboard.Component.Info.component_key!(&1) == :hero))
 
   defp empty(site) do
     version =
