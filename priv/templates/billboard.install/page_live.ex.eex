@@ -106,18 +106,18 @@ defmodule <%= inspect(@page_live) %> do
   # The billboard page at `path`: the page for its route, such as `/`
   # for the home page, or, on the catch-all route, the made page there.
   defp page!(router, path, host) do
-    with %{route: route} <- Phoenix.Router.route_info(router, "GET", path, host),
-         %Billboard.Directory.Page{} = page <- Billboard.Directory.for_route(route, path) do
-      page
-    else
-      %{route: route} when is_binary(route) ->
-        if Billboard.Site.new_pages() && String.contains?(route, ":"),
-          do: raise(Billboard.PageNotFound, path: path),
-          else: unrouted!(path)
-
-      _none ->
-        unrouted!(path)
+    case Phoenix.Router.route_info(router, "GET", path, host) do
+      %{route: route} -> Billboard.Directory.for_route(route, path) || not_found!(route, path)
+      _none -> unrouted!(path)
     end
+  end
+
+  # No page for the route: on the catch-all, an address no page holds
+  # yet, which is not found, and otherwise a route the site forgot.
+  defp not_found!(route, path) do
+    if Billboard.Site.new_pages() && String.contains?(route, ":"),
+      do: raise(Billboard.PageNotFound, path: path),
+      else: unrouted!(path)
   end
 
   defp unrouted!(path) do
