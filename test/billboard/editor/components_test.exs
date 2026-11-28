@@ -319,7 +319,7 @@ defmodule Billboard.Editor.ComponentsTest do
       doc = doc(html)
 
       assert has?(doc, "#flash-group[aria-live='polite']")
-      assert text(doc, "#flash-info[role='alert'] p") == "Published."
+      assert text(doc, "#flash-info[role='alert'] p.text-bb-edit-ink") == "Published."
       assert has?(doc, "#flash-info .border-l-bb-edit-ink")
       assert text(doc, "#flash-error p.text-bb-edit-error") == "Not saved."
       assert has?(doc, "#flash-error .border-l-bb-edit-error")

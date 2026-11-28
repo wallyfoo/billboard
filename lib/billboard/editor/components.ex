@@ -50,7 +50,7 @@ defmodule Billboard.Editor.Components do
           <p :if={@title} class="bb-edit-type-label text-bb-edit-ink">{@title}</p>
           <p class={[
             "bb-edit-type-small",
-            @kind == :error && "text-bb-edit-error",
+            if(@kind == :error, do: "text-bb-edit-error", else: "text-bb-edit-ink"),
             @title && "mt-2"
           ]}>
             {msg}
