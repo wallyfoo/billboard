@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.8.1
+
+The editor's messages read on every site. Nothing else changes: there
+are no migrations, no codegen, and no new Tailwind `@source` paths.
+
+### Fixed
+
+- A message that isn't an error, such as "Made ADHD in girls", is
+  drawn in the editor's ink. It took the site's text colour before,
+  which on a dark site was pale on the message's paper, and hard to
+  read.
+
+### Upgrading from 0.8.0
+
+- Move the dependency's tag to `v0.8.1` and run `mix deps.get`.
+
 ## v0.8.0
 
 A site can let its admin make pages in the editor: a name and an
