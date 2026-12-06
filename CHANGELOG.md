@@ -1,5 +1,58 @@
 # Changelog
 
+## v0.9.0
+
+Made pages can move, and their old addresses keep working. The editor
+follows the site's menu, every section has a link to copy, and a
+Reviews section the site feeds stops asking for reviews of its own.
+A site that asks for none of it draws every page as it did on 0.8.1.
+A site that keeps redirects adds one table. There are no new Tailwind
+`@source` paths.
+
+### Added
+
+- `Billboard.Redirect`, a resource a site names as `redirect:` in its
+  `resources:`, and `Billboard.Redirects`: an old address forwards to
+  its page's newest one, never through a chain, and an address a page
+  holds is never forwarded.
+- `Billboard.Plugs.Redirect`, for the site's endpoint before its
+  router, sends a `GET` or `HEAD` for an old address on with a 301,
+  keeping the query.
+- `Billboard.SiteMap`, named as `site_map:` in `use Billboard.Site`.
+  The page picker follows the site's menu, and New page asks where the
+  page goes in it, places it there once it's made, and can take the
+  first part of its address from that place.
+- `Billboard.Pages.move_page/3`, and a new address in Rename, for a
+  made page on a site that keeps redirects. It leaves a redirect
+  behind, and the menu's links follow.
+- `Billboard.Pages.start_page/2` and `Billboard.Pages.published?/1`.
+- A link on every section: the section editor's chain icon copies the
+  page's address and the section's anchor. A section with no link name
+  takes its heading's the first time it's saved with one, and keeps it.
+  `Billboard.Pages.name_links/1` names the sections already there.
+- The optional renderer callback `replaced_by_data/2`, the fields a
+  section's site data stands in for. A Reviews section the site gives
+  rows to hides Add a review, and asks nothing of its own reviews.
+
+### Changed
+
+- New page's notes are shorter, and its fields line up however long
+  their notes run.
+- `Billboard.EditorLive.Filler.warnings/2` takes the page's data, so
+  it skips fields the site's data replaces.
+- The editor's status line reads "Click any content block to edit."
+
+### Upgrading from 0.8.1
+
+- Move the dependency's tag to `v0.9.0` and run `mix deps.get`.
+- To keep redirects, add a `Billboard.Redirect` resource, name it as
+  `redirect:` in `resources:`, run `mix ash_postgres.generate_migrations`
+  and `mix ecto.migrate`, and add `plug Billboard.Plugs.Redirect` to
+  the endpoint before the router.
+- To name existing sections' links now rather than as each is next
+  saved, run `Billboard.Pages.name_links/0` once, such as from a
+  migration.
+
 ## v0.8.1
 
 The editor's messages read on every site. Nothing else changes: there
