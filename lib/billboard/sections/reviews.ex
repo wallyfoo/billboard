@@ -98,8 +98,18 @@ defmodule Billboard.Sections.Reviews do
   def empty?(content, _none, _ctx), do: content.reviews == []
 
   @doc "What the editor's stand-in says when `render/1` draws nothing."
+  def nothing_to_show(_content, %{section: %{key: key}} = ctx) do
+    if rows(ctx, key),
+      do: "the site has no reviews to show here yet.",
+      else: "it has no reviews. Open it and choose Add a review."
+  end
+
   def nothing_to_show(_content, _ctx),
     do: "it has no reviews. Open it and choose Add a review."
+
+  @doc "Its own reviews, once the site gives it rows, which stand in for them."
+  def replaced_by_data(_content, rows) when is_list(rows), do: [:reviews]
+  def replaced_by_data(_content, _rows), do: []
 
   @doc """
   The reviews' glyph: two quote blocks.

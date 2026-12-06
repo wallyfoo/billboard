@@ -5,7 +5,7 @@ defmodule Billboard.Resource.Kind do
   # without depending on `Billboard.Resource`, which reads the site's
   # answers. It depends on nothing of billboard's.
 
-  @spec of(module()) :: :page | :version | :section | nil
+  @spec of(module()) :: :page | :version | :section | :redirect | nil
   def of(module) when is_atom(module) do
     if Code.ensure_loaded?(module) and Spark.Dsl.is?(module, Ash.Resource),
       do: Spark.Dsl.Extension.get_persisted(module, :billboard_resource)

@@ -53,7 +53,7 @@ service's page, but not on the terms page or in the library.
 
 A site whose admins should add pages of their own, without a release,
 gives `use Billboard.Site` the kind those pages take, as
-`new_pages: :free`, and routes `live "/:slug", BillboardPageLive` in
+`new_pages: :free`, and routes `live "/*path", BillboardPageLive` in
 its public `live_session`, after every other route there, so the
 site's own addresses still win. The installer's `BillboardPageLive`
 draws the made page at the address it's asked for, and answers an
@@ -63,13 +63,24 @@ The editor's page picker then ends with New page, which asks for the
 page's name and its address. The address follows the name, as
 "ADHD in girls" takes `/adhd-in-girls`, until it's typed into, and
 must be one word or more, in lowercase letters, numbers, and single
-hyphens. It can't be one of the site's own pages, a word billboard
-keeps for sites' own routes (`Billboard.Page.NewAddress.reserved/0`),
-or an address the router sends anywhere but a route with a parameter,
-so the editor says when the catch-all route is missing. A made page
+hyphens, in one or more parts with a slash between, as in
+`/services/adhd-in-girls`. It can't be one of the site's own pages,
+begin with a word billboard keeps for sites' own routes
+(`Billboard.Page.NewAddress.reserved/0`), or be an address the router
+sends anywhere but a route with a parameter or a glob that isn't one
+of the site's own pages, so the editor says when the catch-all route
+is missing. On a site with a menu of its own (`site_map:`, a
+`Billboard.SiteMap`), New page also asks where in the menu the page
+goes, and a place that has an address of its own (`address/1`) lends
+it to the page's: "ADHD in girls" under Services takes
+`/services/adhd-in-girls`. A made page
 opens in the editor with its starter, asked for by its address like
 any other page, and with the hero's placeholder when the starter gives
-it nothing, and goes on the site when it's first published.
+it nothing. When that hero's heading is still the placeholder's, the
+editor puts the page's name there, in a draft, so the page is ready
+to publish as soon as it's made, and the bar says it isn't on the site
+yet. Until its first publish its address is not found, so a visitor
+never reads a page that's half written.
 
 A made page is listed after the site's own, oldest first, and before
 the library (`Billboard.Directory`). Its kind is `new_pages:`, so it
@@ -79,10 +90,32 @@ its address, so links to it keep working; deleting it deletes its
 versions, and its address stops opening a page. A link to it in the
 site's menu is the site's own to change.
 
-From code, `make_page/2`, `rename_page/3`, and `delete_page/2` on the
-site's domain do the same, each with an actor or `authorize?: false`.
-The page record keeps the name in `label`, a column the upgrade's
-codegen adds.
+### Moving a page, and redirects
+
+A site that keeps redirects names a redirect resource in its
+`resources:`, as `redirect: MySite.Pages.Redirect`, a module that does
+`use Billboard.Redirect, site: MySite.Billboard`, and puts
+`plug Billboard.Plugs.Redirect` in its endpoint, just before its
+router's plug.
+
+Then renaming a made page may move it too: a new address in the form
+moves the page there (`move_page/3`), and the old one forwards to it,
+with a permanent redirect, so links and search results that knew it
+keep working. A menu that knows (`Billboard.SiteMap.moved/3`) points
+its links at the new address. A page that moves again takes its old
+addresses with it, so each forwards straight to where the page is now,
+and an address a page holds is that page's, so a page made at an old
+address is found there, not forwarded.
+
+A page in `pages do … end` moves in code. When it does, point its old
+address at its new one, as a seed or a migration would, with
+`Billboard.Redirects.point(from, to, authorize?: false)`.
+
+From code, `make_page/2`, `rename_page/3`, `move_page/3`, and
+`delete_page/2` on the site's domain do the same, each with an actor
+or `authorize?: false`. The page record keeps the name in `label`, a
+column the upgrade's codegen adds, and the redirect resource is a
+table of its own, `billboard_redirects`, which codegen makes.
 
 ## Data a section draws
 
@@ -132,9 +165,9 @@ drafted and published with the page. A clause that gives a list, even
 an empty one, wins, and the section's own reviews wait unshown, so
 give Reviews a clause only when the reviews live elsewhere, such as in
 the site's own table. The renderers document the fields each row has:
-[Reviews](https://github.com/wallyfoo/billboard/blob/v0.8.1/lib/billboard/sections/reviews.ex),
-[News](https://github.com/wallyfoo/billboard/blob/v0.8.1/lib/billboard/sections/news.ex),
-and [Prices](https://github.com/wallyfoo/billboard/blob/v0.8.1/lib/billboard/sections/prices.ex).
+[Reviews](https://github.com/wallyfoo/billboard/blob/v0.9.0/lib/billboard/sections/reviews.ex),
+[News](https://github.com/wallyfoo/billboard/blob/v0.9.0/lib/billboard/sections/news.ex),
+and [Prices](https://github.com/wallyfoo/billboard/blob/v0.9.0/lib/billboard/sections/prices.ex).
 
 ## The stock Prices section
 
@@ -483,7 +516,7 @@ the stock renderer draws them whatever the site's hero.
 `Billboard.Sections.Hero.title/2` reads any hero's `heading` for the
 browser title. If the layout's skip link lands on `#main`, the
 replacement keeps a `#main` target.
-[The stock hero](https://github.com/wallyfoo/billboard/blob/v0.8.1/lib/billboard/sections/hero.ex)
+[The stock hero](https://github.com/wallyfoo/billboard/blob/v0.9.0/lib/billboard/sections/hero.ex)
 is the example to start from.
 
 A smaller change may need no replacement at all. A round portrait in

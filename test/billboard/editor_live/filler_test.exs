@@ -97,4 +97,15 @@ defmodule Billboard.EditorLive.FillerTest do
       assert [%{key: "left"}] = Filler.warnings([columns])
     end
   end
+
+  describe "warnings/2" do
+    test "skips what the site's rows stand in for, which visitors never read" do
+      section =
+        section("said", :reviews, %{head: %{heading: "Said"}, reviews: [Parts.blank(:review)]})
+
+      assert [%{key: "said"}] = Filler.warnings([section])
+      assert [%{key: "said"}] = Filler.warnings([section], %{"said" => nil})
+      assert Filler.warnings([section], %{"said" => []}) == []
+    end
+  end
 end

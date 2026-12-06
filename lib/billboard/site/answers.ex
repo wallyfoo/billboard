@@ -17,7 +17,8 @@ defmodule Billboard.Site.Answers do
         page: [type: :atom],
         version: [type: :atom],
         section: [type: :atom],
-        content: [type: :atom]
+        content: [type: :atom],
+        redirect: [type: :atom]
       ]
     ],
     components: [type: {:list, :atom}, default: []],
@@ -51,7 +52,8 @@ defmodule Billboard.Site.Answers do
       ]
     ],
     example_path: [type: :string, default: "/about"],
-    new_pages: [type: {:custom, __MODULE__, :check_new_pages, []}]
+    new_pages: [type: {:custom, __MODULE__, :check_new_pages, []}],
+    site_map: [type: :atom]
   ]
 
   @doc false

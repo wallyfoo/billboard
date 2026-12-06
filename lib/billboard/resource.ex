@@ -1,14 +1,14 @@
 defmodule Billboard.Resource do
   @moduledoc """
   Which kind of billboard resource a module is. `use Billboard.Page`,
-  `Billboard.Version`, and `Billboard.Section` each mark the resource
-  they write. They, `use Billboard.Content`, and `use Billboard.Domain`
+  `Billboard.Version`, `Billboard.Section`, and `Billboard.Redirect`
+  each mark the resource they write. They, `use Billboard.Content`, and `use Billboard.Domain`
   read their site's answers through this module as they compile, and
   check them, so a mistake names the fix in the module that has it.
   """
 
-  @doc "`:page`, `:version`, or `:section` for a billboard resource, and `nil` for any other module."
-  @spec kind(module()) :: :page | :version | :section | nil
+  @doc "`:page`, `:version`, `:section`, or `:redirect` for a billboard resource, and `nil` for any other module."
+  @spec kind(module()) :: :page | :version | :section | :redirect | nil
   defdelegate kind(module), to: Billboard.Resource.Kind, as: :of
 
   @typedoc "What a resource, the content union, or the domain reads from its site as it compiles."
@@ -26,6 +26,7 @@ defmodule Billboard.Resource do
     version: "Version",
     section: "Section",
     content: "Content",
+    redirect: "Redirect",
     domain: "Domain"
   }
 
@@ -35,6 +36,7 @@ defmodule Billboard.Resource do
     version: [:domain, :repo, :page, :section],
     section: [:domain, :repo, :version, :content],
     content: [],
+    redirect: [:domain, :repo],
     domain: [:page, :version, :section]
   }
 
@@ -78,7 +80,8 @@ defmodule Billboard.Resource do
 
   # The site must name this module as the resource it writes, or the
   # engine would look for it elsewhere.
-  defp named_self!(site, module, kind) when kind in [:page, :version, :section, :content] do
+  defp named_self!(site, module, kind)
+       when kind in [:page, :version, :section, :content, :redirect] do
     case Keyword.get(site.resources, kind) do
       ^module ->
         :ok

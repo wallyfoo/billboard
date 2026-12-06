@@ -11,10 +11,11 @@ defmodule Billboard.Notifier do
   If telling them fails, the cache is emptied instead, so the next read
   rebuilds it rather than serving an old page.
 
-  A page the admin makes, renames, or deletes refreshes the cache too,
-  since the snapshot lists the made pages.
+  A page the admin makes, renames, moves, or deletes refreshes the cache
+  too, since the snapshot lists the made pages, and so does any change to
+  a redirect (`Billboard.Redirect`), since the snapshot holds them.
 
-  It belongs only on the page, version, and section resources billboard
+  It belongs only on the page, version, section, and redirect resources billboard
   writes, which carry it already. On a site's own resource it fails, and logs
   that the site wants `Billboard.CacheNotifier` there instead.
   """
@@ -25,13 +26,22 @@ defmodule Billboard.Notifier do
   alias Billboard.Cache
 
   # The actions after which visitors' pages change: a version made live,
-  # and a page the admin made, renamed, or deleted.
-  @refreshes [version: :make_live, page: :make, page: :rename, page: :unmake]
+  # and a page the admin made, renamed, moved, or deleted.
+  @refreshes [version: :make_live, page: :make, page: :rename, page: :move, page: :unmake]
 
   @impl true
   def notify(%Ash.Notifier.Notification{resource: resource, action: action, data: data}) do
-    kind = Billboard.Resource.kind(resource)
+    case Billboard.Resource.kind(resource) do
+      :redirect -> Cache.refresh()
+      kind -> tell(kind, resource, action, data)
+    end
 
+    :ok
+  rescue
+    error -> failed(error)
+  end
+
+  defp tell(kind, resource, action, data) do
     case page(kind, resource, data) do
       {:ok, %{pattern: pattern}} ->
         Phoenix.PubSub.broadcast(
@@ -49,8 +59,6 @@ defmodule Billboard.Notifier do
       {:error, error} ->
         failed(error)
     end
-  rescue
-    error -> failed(error)
   end
 
   # A record that has gone is nothing to tell anyone about (`{:ok, nil}`).

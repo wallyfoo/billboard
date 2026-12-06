@@ -76,7 +76,7 @@ defmodule Billboard.EditorLive do
      |> assign(:pages, Directory.pages())
      |> assign(:new_pages?, not is_nil(Billboard.Site.new_pages()))
      |> assign(:page_form, nil)
-     |> assign(page: nil, draft: nil, version: nil, issues: [], errors: [])
+     |> assign(page: nil, draft: nil, version: nil, issues: [], errors: [], unpublished?: false)
      |> assign(library: [], library_version: nil, palette: [], adding_at: nil)
      |> assign(drafts: MapSet.new(), shared_uses: %{}, glyphs: Palette.glyphs())
      |> assign(open: nil, open_in_url?: false, mode: :edit, context: %{}, data: %{})
@@ -278,7 +278,7 @@ defmodule Billboard.EditorLive do
 
     socket =
       case result do
-        {:ok, _live} -> put_flash(socket, :info, "Published. Your changes are on the site.")
+        {:ok, _live} -> put_flash(socket, :info, published(socket.assigns))
         {:error, error} -> put_flash(socket, :error, message(error))
       end
 
@@ -340,16 +340,10 @@ defmodule Billboard.EditorLive do
 
     with {:ok, form} <- PageMaker.check(form, socket.router),
          {:ok, page} <- save_page(form, socket) do
-      message =
-        if form.mode == :make,
-          do: "Made #{page.label}. Fill it in, then publish it to put it on the site.",
-          else: "Renamed it #{page.label}."
-
       {:noreply,
        socket
        |> assign(pages: Directory.pages(), page_form: nil)
-       |> put_flash(:info, message)
-       |> rename_open_page(form, page)
+       |> saved_page(form, page)
        |> push_patch(to: socket.assigns.editor_path.(page.pattern, []))}
     else
       {:error, %{mode: _} = form} ->
@@ -453,7 +447,26 @@ defmodule Billboard.EditorLive do
      focus(socket, ["section-move-#{dir}", "section-move-#{other}", "section-done"], scroll: true)}
   end
 
+  # A page just made goes in the site's menu after the form closes, so a
+  # menu that refuses it says so without undoing the page.
   @impl true
+  def handle_info({:place_page, pattern, place}, socket) do
+    page = Directory.fetch(pattern)
+
+    case page && Billboard.SiteMap.place(page, place, actor: actor(socket)) do
+      {:error, error} ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           "#{page.label} is made, but it couldn't go in the menu: #{message(error)}"
+         )}
+
+      _placed ->
+        {:noreply, socket}
+    end
+  end
+
   def handle_info(
         {:page_draft_changed, pattern},
         %{assigns: %{page: %{pattern: pattern}}} = socket
@@ -606,13 +619,16 @@ defmodule Billboard.EditorLive do
     library_version = Pages.page_for(nil)
     library = library_version.sections
 
+    data = Resolver.resolve(version, context)
+
     issues =
       Rules.check(page, version.sections, Map.new(library, &{&1.key, &1})) ++
-        Filler.warnings(version.sections)
+        Filler.warnings(version.sections, data)
 
     socket
     |> assign(draft: draft, version: version, library: library, library_version: library_version)
-    |> assign(:data, Resolver.resolve(version, context))
+    |> assign(:unpublished?, page.made and not Pages.published?(page.pattern))
+    |> assign(:data, data)
     |> assign(:current_path, Context.path(page, context))
     |> assign(issues: issues, errors: Enum.filter(issues, &(&1.level == :error)))
     |> assign(:palette, Palette.options(page, version.sections, library, socket.assigns.glyphs))
@@ -818,18 +834,67 @@ defmodule Billboard.EditorLive do
 
   defp actor(socket), do: socket.assigns.current_scope.user
 
-  defp save_page(%{mode: :make} = form, socket),
-    do: domain().make_page(%{pattern: form.address, label: form.label}, actor: actor(socket))
+  # A made page opens with its name as its heading, in a draft, so it's
+  # ready to publish, and the bar says it isn't on the site yet: no
+  # message needed (`Pages.start_page/2`). It goes in the site's menu
+  # where the form says, which shows it once it's published.
+  defp save_page(%{mode: :make} = form, socket) do
+    attrs = %{pattern: form.address, label: form.label}
 
-  defp save_page(%{mode: :rename} = form, socket),
-    do: Pages.rename_page(form.pattern, form.label, actor: actor(socket))
+    with {:ok, page} <- Pages.start_page(attrs, actor: actor(socket)) do
+      send(self(), {:place_page, page.pattern, form.place})
+      {:ok, page}
+    end
+  end
+
+  # A rename, then a move, if the address changed: a move that's refused
+  # leaves the new name, and the form says why the address can't be.
+  defp save_page(%{mode: :rename} = form, socket) do
+    opts = [actor: actor(socket)]
+
+    with {:ok, page} <- rename(form, opts) do
+      if PageMaker.new_address?(form),
+        do: Pages.move_page(form.pattern, form.address, opts),
+        else: {:ok, page}
+    end
+  end
+
+  defp rename(%{label: label} = form, opts) do
+    case Directory.fetch(form.pattern) do
+      %{label: ^label} = page -> {:ok, page}
+      _renamed -> Pages.rename_page(form.pattern, label, opts)
+    end
+  end
 
   # A rename leaves the editor on the same page, which `handle_params/3`
   # wouldn't read again, so the page it holds takes its new name here.
-  defp rename_open_page(socket, %{mode: :rename}, page),
-    do: assign(socket, :page, %{socket.assigns.page | label: page.label})
+  # A moved page, like a made one, is opened by the patch that follows.
+  defp saved_page(socket, %{mode: :rename} = form, page) do
+    socket
+    |> assign(:page, %{socket.assigns.page | label: page.label})
+    |> put_flash(:info, renamed(form, page))
+  end
 
-  defp rename_open_page(socket, _form, _page), do: socket
+  defp saved_page(socket, %{mode: :make}, _page), do: socket
+
+  defp renamed(form, page) do
+    cond do
+      not PageMaker.new_address?(form) ->
+        "Renamed it #{page.label}."
+
+      Billboard.Redirects.enabled?() ->
+        "Moved it to #{page.pattern}. #{form.pattern} forwards there."
+
+      true ->
+        "Moved it to #{page.pattern}."
+    end
+  end
+
+  # A made page's first publish puts it on the site, so the message says where.
+  defp published(%{unpublished?: true, page: page}),
+    do: "Published. #{page.label} is on the site at #{page.pattern}."
+
+  defp published(_assigns), do: "Published. Your changes are on the site."
 
   ## Rendering
 
@@ -852,6 +917,7 @@ defmodule Billboard.EditorLive do
       errors={@errors}
       mode={@mode}
       new_pages?={@new_pages?}
+      unpublished?={@unpublished?}
     />
 
     <PageMaker.panel :if={@page_form} form={@page_form} />
@@ -926,7 +992,9 @@ defmodule Billboard.EditorLive do
           moves: moves(assigns),
           parent: parent_key(assigns),
           uses: assigns.shared_uses,
-          editor_path: assigns.editor_path
+          editor_path: assigns.editor_path,
+          data: assigns.data,
+          current_path: assigns.current_path
         },
         add: add_ctx(assigns)
       }
@@ -1031,6 +1099,7 @@ defmodule Billboard.EditorLive do
   attr :errors, :list, required: true
   attr :mode, :atom, values: [:edit, :view], required: true
   attr :new_pages?, :boolean, default: false
+  attr :unpublished?, :boolean, default: false, doc: "a made page that isn't on the site yet"
   attr :back, :any, required: true, doc: "where the back link goes, as `{words, path}`"
 
   attr :editor_path, {:fun, 2},
@@ -1090,10 +1159,18 @@ defmodule Billboard.EditorLive do
           <%= cond do %>
             <% @errors != [] -> %>
               <span id="commit-blockers">{fixes(@errors)} before you publish.</span>
+            <% @unpublished? && @draft -> %>
+              <span id="page-unpublished">
+                This page isn't on the site yet. Publish it when it's ready.
+              </span>
+            <% @unpublished? -> %>
+              <span id="page-unpublished">
+                This page isn't on the site yet. Change it, then publish it.
+              </span>
             <% @draft -> %>
               Your changes aren't on the site yet.
             <% true -> %>
-              Click any section to change it.
+              Click any content block to edit.
           <% end %>
         </p>
         <.saved_at :if={@draft} draft={@draft} />
@@ -1269,37 +1346,59 @@ defmodule Billboard.EditorLive do
         class="absolute top-full left-0 z-50 mt-1 min-w-64 border border-bb-edit-line bg-bb-edit-ground py-2"
       >
         <ol id="page-list">
-          <li
-            :for={page <- @pages}
-            class={[page.kind == :library && "mt-2 border-t border-bb-edit-line pt-2"]}
-          >
-            <.link
-              id={page_tab_id(page.pattern)}
-              patch={@editor_path.(page.pattern, [])}
-              aria-current={page.pattern == @page.pattern && "page"}
-              data-draft={MapSet.member?(@drafts, page.pattern)}
-              class={[
-                "bb-edit-type-small flex min-h-11 items-center gap-2 whitespace-nowrap border-l-2 px-4",
-                "transition-colors duration-[var(--bb-edit-duration)] ease-bb-edit",
-                if(page.pattern == @page.pattern,
-                  do: "border-bb-edit-ink text-bb-edit-ink",
-                  else:
-                    "border-transparent text-bb-edit-soft hover:bg-bb-edit-line/40 hover:text-bb-edit-ink"
-                )
-              ]}
-            >
-              {page.label}
-              <span
-                :if={MapSet.member?(@drafts, page.pattern)}
-                class="size-1.5 rounded-full bg-bb-edit-warn"
-                aria-hidden="true"
-              >
-              </span>
-              <span :if={MapSet.member?(@drafts, page.pattern)} class="sr-only">
-                (has changes)
-              </span>
-            </.link>
-          </li>
+          <%= for row <- Billboard.SiteMap.rows(@pages) do %>
+            <%= case row do %>
+              <% {:divider, label} -> %>
+                <li class="mt-2 border-t border-bb-edit-line pt-2" role="presentation">
+                  <p :if={label} class="bb-edit-type-label px-4 pt-1 pb-1 text-bb-edit-soft">
+                    {label}
+                  </p>
+                </li>
+              <% {:heading, label, depth} -> %>
+                <li
+                  class="bb-edit-type-label px-4 pt-3 pb-1 text-bb-edit-soft"
+                  style={indent(depth)}
+                >
+                  {label}
+                </li>
+              <% {:page, page, depth} -> %>
+                <li>
+                  <.link
+                    id={page_tab_id(page.pattern)}
+                    patch={@editor_path.(page.pattern, [])}
+                    aria-current={page.pattern == @page.pattern && "page"}
+                    data-draft={MapSet.member?(@drafts, page.pattern)}
+                    style={indent(depth)}
+                    class={[
+                      "bb-edit-type-small flex min-h-11 items-center gap-2 whitespace-nowrap border-l-2 px-4",
+                      "transition-colors duration-[var(--bb-edit-duration)] ease-bb-edit",
+                      if(page.pattern == @page.pattern,
+                        do: "border-bb-edit-ink text-bb-edit-ink",
+                        else:
+                          "border-transparent text-bb-edit-soft hover:bg-bb-edit-line/40 hover:text-bb-edit-ink"
+                      )
+                    ]}
+                  >
+                    {page.label}
+                    <span
+                      :if={MapSet.member?(@drafts, page.pattern)}
+                      class="size-1.5 rounded-full bg-bb-edit-warn"
+                      aria-hidden="true"
+                    >
+                    </span>
+                    <span :if={MapSet.member?(@drafts, page.pattern)} class="sr-only">
+                      (has changes)
+                    </span>
+                    <span
+                      :if={page.made and not Pages.published?(page.pattern)}
+                      class="bb-edit-type-small text-bb-edit-soft"
+                    >
+                      · not on the site yet
+                    </span>
+                  </.link>
+                </li>
+            <% end %>
+          <% end %>
         </ol>
         <div :if={@new_pages?} class="mt-2 grid border-t border-bb-edit-line pt-2">
           <button
@@ -1334,6 +1433,10 @@ defmodule Billboard.EditorLive do
     </details>
     """
   end
+
+  # A nested row of the page picker sits in by a step a level.
+  defp indent(0), do: nil
+  defp indent(depth), do: "padding-left: #{1 + depth * 1.25}rem"
 
   defp picker_action,
     do: [

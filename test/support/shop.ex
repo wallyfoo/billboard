@@ -32,7 +32,8 @@ defmodule Billboard.Test.Shop do
       page: Test.Shop.Page,
       version: Test.Shop.Version,
       section: Test.Shop.Section,
-      content: Test.Shop.Content
+      content: Test.Shop.Content,
+      redirect: Test.Shop.Redirect
     ],
     components: [
       Billboard.Components.Hero,

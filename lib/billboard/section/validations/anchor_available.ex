@@ -73,7 +73,13 @@ defmodule Billboard.Section.Validations.AnchorAvailable do
     end
   end
 
-  defp taken?(anchor, component) do
+  @doc """
+  Whether `anchor` is an id billboard, its editor, or the site keeps for
+  something else, for a section of `component`. A section may take one
+  the site says that component owns.
+  """
+  @spec taken?(String.t(), atom() | nil) :: boolean()
+  def taken?(anchor, component) do
     site = Billboard.Site.reserved_ids()
 
     case Map.fetch(Keyword.get(site, :owned, %{}), anchor) do

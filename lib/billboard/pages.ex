@@ -61,6 +61,51 @@ defmodule Billboard.Pages do
   end
 
   @doc """
+  Makes a page as the admin does (`make_page/2` on the site's domain,
+  with `attrs` its `pattern` and `label`), and gives it its name as its
+  heading: when what visitors would see opens with a hero whose heading
+  is still filler (`Billboard.EditorLive.Filler`), the page's draft
+  takes the name in its place, so the page is ready to publish as soon
+  as it's made. The heading is a nicety, so a name it can't take leaves
+  the page as it was made. Returns the page's record, as `make_page/2`
+  does. The editor's New page makes pages this way, and so may a site's
+  own admin, such as a menu editor that makes a page for a new link.
+  """
+  @spec start_page(%{pattern: String.t(), label: String.t()}, keyword()) ::
+          {:ok, struct()} | {:error, term()}
+  def start_page(attrs, opts) do
+    with {:ok, page} <- domain().make_page(attrs, opts) do
+      _named = name_hero(page.pattern, page.label, opts)
+      drain_page_changes(page.pattern)
+      {:ok, page}
+    end
+  end
+
+  defp name_hero(pattern, label, opts) do
+    if Enum.any?(page_for(pattern).sections, &filler_hero?/1),
+      do:
+        change_draft(
+          pattern,
+          fn _draft, sections -> name_draft_hero(sections, label, opts) end,
+          opts
+        ),
+      else: {:ok, nil}
+  end
+
+  defp name_draft_hero(sections, label, opts) do
+    hero = sections |> Map.values() |> Enum.find(&filler_hero?/1)
+    content = %Ash.Union{type: :hero, value: %{hero.content.value | heading: label}}
+
+    with {:ok, _hero} <- domain().update_section(hero, %{content: content}, opts),
+         do: :ok
+  end
+
+  defp filler_hero?(%{content: %Ash.Union{type: :hero, value: %{heading: heading}}}),
+    do: heading in Billboard.EditorLive.Filler.texts()
+
+  defp filler_hero?(_section), do: false
+
+  @doc """
   Renames the page the admin made at `pattern` (`make_page/2`, on the
   site's domain). Returns `{:ok, page}`, or `{:error, error}` for a page
   from the site's `pages do … end`, or one that's gone.
@@ -71,6 +116,35 @@ defmodule Billboard.Pages do
       |> Ash.Changeset.for_update(:rename, %{label: label}, opts)
       |> Ash.update()
     end
+  end
+
+  @doc """
+  Moves the page the admin made at `pattern` to the address `to`, which
+  `Billboard.Page.NewAddress` must allow, as it does a new page's. On a
+  site that keeps redirects (`Billboard.Redirects`), the old address
+  forwards to the new one, in the same transaction, so links to it keep
+  working; and the site's menu (`Billboard.SiteMap.moved/3`) follows the
+  page there. Returns `{:ok, page}`, or `{:error, error}` for a page
+  from the site's `pages do … end`, one that's gone, or an address the
+  page can't take.
+  """
+  @spec move_page(String.t(), String.t(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def move_page(pattern, to, opts \\ []) when is_binary(pattern) and is_binary(to) do
+    with {:ok, page} <- made_page(pattern, opts),
+         {:ok, moved} <- move(page, to, opts) do
+      Billboard.SiteMap.moved(pattern, moved.pattern, opts)
+      {:ok, moved}
+    end
+  end
+
+  defp move(page, to, opts) do
+    Ash.transact([Site.resource!(:page)], fn ->
+      with {:ok, moved} <-
+             page |> Ash.Changeset.for_update(:move, %{pattern: to}, opts) |> Ash.update(),
+           {:ok, _redirect} <- Billboard.Redirects.point(page.pattern, moved.pattern, opts) do
+        moved
+      end
+    end)
   end
 
   @doc """
@@ -515,6 +589,118 @@ defmodule Billboard.Pages do
   # visitors see is read again, and each changed page's editors told,
   # where there's a cache and a PubSub to do it with, as there may not be
   # in a bare script.
+  @doc """
+  Gives every section that has no link name yet the one it would take
+  from its heading in the editor (`Billboard.Section.Changes.NameLink`),
+  on every page, live and drafted, and in the library, in one
+  transaction, so a link copied to it later is the one it keeps. A
+  section is named once for both its versions, from its live heading,
+  or its draft's when it has no live one, and the name is free in both.
+  A hero, a shared section, one of a component the site no longer has,
+  and one with no heading written are left as they are.
+
+  Like `migrate_sections/3`, it writes the table directly, running no
+  actions or policies, as a database migration doesn't, and then
+  refreshes the pages cache and tells each changed page's open editors.
+  `dry_run: true` names nothing but says what it would.
+
+  It returns `{:ok, named}`, one map for each section, in page order,
+  with the page's pattern, the section's key, and its new link name
+  (`to`).
+  """
+  @spec name_links(keyword()) :: {:ok, [map()]}
+  def name_links(opts \\ []) do
+    opts = Keyword.validate!(opts, [:dry_run])
+    dry_run? = Keyword.get(opts, :dry_run, false)
+    table = AshPostgres.DataLayer.Info.table(Site.resource!(:section))
+    types = Map.new(Billboard.Catalogue.keys(), &{Atom.to_string(&1), &1})
+
+    {:ok, named} =
+      Ash.transact([Site.resource!(:section)], fn ->
+        for {pattern, rows} <- linkable_sections(),
+            named <- name_page(rows, types),
+            reduce: [] do
+          done ->
+            unless dry_run? do
+              Site.repo!().query!(
+                ~s{UPDATE "#{table}" SET anchor = $1, updated_at = (now() AT TIME ZONE 'utc') WHERE id = ANY($2)},
+                [named.to, named.ids]
+              )
+            end
+
+            [%{page: pattern, key: named.key, to: named.to} | done]
+        end
+        |> Enum.reverse()
+      end)
+
+    unless dry_run? or named == [],
+      do: tell(for n <- named, version <- [:live, :draft], do: Map.put(n, :version, version))
+
+    {:ok, named}
+  end
+
+  # Every stored section, by page, live ones first, read as the table
+  # holds them.
+  defp linkable_sections do
+    [sections, versions, pages] =
+      Enum.map([:section, :version, :page], &AshPostgres.DataLayer.Info.table(Site.resource!(&1)))
+
+    %{rows: rows} =
+      Site.repo!().query!("""
+      SELECT s.id, s.key, s.anchor, s.content, v.status, p.id, p.pattern
+      FROM "#{sections}" s
+      JOIN "#{versions}" v ON v.id = s.version_id
+      JOIN "#{pages}" p ON p.id = v.page_id
+      ORDER BY p.pattern NULLS FIRST, v.status, s.parent_id NULLS FIRST, s.position, s.key
+      """)
+
+    rows
+    |> Enum.map(fn [id, key, anchor, content, status, page_id, pattern] ->
+      %{
+        id: id,
+        key: key,
+        anchor: anchor,
+        content: content,
+        status: status,
+        page: {page_id, pattern}
+      }
+    end)
+    |> Enum.chunk_by(& &1.page)
+    |> Enum.map(fn [first | _] = rows -> {elem(first.page, 1), rows} end)
+  end
+
+  # The page's unnamed keys, each named from its live section, else its
+  # draft's, free of every name the page's versions have.
+  defp name_page(rows, types) do
+    by_key = Enum.group_by(rows, & &1.key)
+    taken = rows |> Enum.map(& &1.anchor) |> Enum.reject(&is_nil/1)
+
+    {named, _taken} =
+      rows
+      |> Enum.map(& &1.key)
+      |> Enum.uniq()
+      |> Enum.reduce({[], taken}, fn key, {named, taken} ->
+        versions = Map.fetch!(by_key, key)
+        source = Enum.find(versions, &(&1.status == "live")) || hd(versions)
+        type = Map.get(types, source.content["type"])
+
+        with true <- Enum.all?(versions, &is_nil(&1.anchor)),
+             true <- type != nil,
+             anchor when is_binary(anchor) <-
+               Billboard.Section.Changes.NameLink.name(
+                 type,
+                 source.content["value"] || %{},
+                 taken
+               ) do
+          {[%{key: key, to: anchor, ids: Enum.map(versions, & &1.id)} | named], [anchor | taken]}
+        else
+          _none -> {named, taken}
+        end
+      end)
+
+    Enum.reverse(named)
+  end
+
   defp tell(changes) do
     if Process.whereis(Cache) && Enum.any?(changes, &(&1.version == :live)), do: Cache.refresh()
 
@@ -603,6 +789,14 @@ defmodule Billboard.Pages do
   def page_for(pattern) do
     Snapshot.page(Cache.snapshot(), pattern) || Site.starter(Directory.fetch!(pattern).pattern)
   end
+
+  @doc """
+  Whether the page at route `pattern` has been published: whether it has
+  a live version. A made page that hasn't is off the site
+  (`Billboard.Directory.for_route/2`).
+  """
+  @spec published?(String.t() | nil) :: boolean()
+  def published?(pattern), do: Snapshot.published?(Cache.snapshot(), pattern)
 
   @doc """
   The shared-library sections by key: its live version's, else its

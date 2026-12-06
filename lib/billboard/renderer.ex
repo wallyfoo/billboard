@@ -81,7 +81,16 @@ defmodule Billboard.Renderer do
   @doc ~S|Why the section draws nothing, after "Nothing to show yet:", for the editor's stand-in.|
   @callback nothing_to_show(content :: struct(), ctx :: map()) :: String.t()
 
-  @optional_callbacks empty?: 3, nothing_to_show: 2
+  @doc """
+  The fields of the section that `data`, the site's rows for it (from
+  its `Billboard.Data` module), stand in for. The section keeps them, but
+  visitors never see them, so the editor neither offers to add to them
+  nor checks them for filler. Reviews names its own reviews once the
+  site gives it a list.
+  """
+  @callback replaced_by_data(content :: struct(), data :: term()) :: [atom()]
+
+  @optional_callbacks empty?: 3, nothing_to_show: 2, replaced_by_data: 2
 
   @doc false
   defmacro __using__(_opts) do

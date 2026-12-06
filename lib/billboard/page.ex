@@ -19,10 +19,11 @@ defmodule Billboard.Page do
   A page the admin makes in the editor (`Billboard.Pages.make_page/2`,
   on a site with `new_pages:`) is a record with a `label`, what the
   admin calls it, made by `:make` at an address `Billboard.Page.NewAddress`
-  allows. Only such a page may be renamed (`:rename`) or deleted
-  (`:unmake`), which deletes its versions with it. Each of the three
-  refreshes `Billboard.Cache`, whose snapshot lists the made pages
-  (`Billboard.Directory`).
+  allows. Only such a page may be renamed (`:rename`), moved to another
+  such address (`:move`, which `Billboard.Pages.move_page/3` follows with
+  a redirect from the old one), or deleted (`:unmake`), which deletes its
+  versions with it. Each refreshes `Billboard.Cache`, whose snapshot
+  lists the made pages (`Billboard.Directory`).
   """
 
   @doc false
@@ -97,6 +98,15 @@ defmodule Billboard.Page do
           require_attributes [:label]
           require_atomic? false
           validate Billboard.Page.Made
+        end
+
+        update :move do
+          description "Moves a page the admin made to another address."
+          accept [:pattern]
+          require_attributes [:pattern]
+          require_atomic? false
+          validate Billboard.Page.Made
+          validate Billboard.Page.NewAddress
         end
 
         destroy :unmake do

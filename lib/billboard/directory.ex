@@ -41,17 +41,20 @@ defmodule Billboard.Directory do
   @doc """
   The page a visitor's request is for, given the pattern of the route
   it matched and its path: the site's page for that route, or, on its
-  catch-all route (such as `live "/:slug", PageLive`), the made page at
-  that path. `nil` when it's neither, which the site's page draws as
-  not found (`Billboard.PageNotFound`).
+  catch-all route (such as `live "/*path", PageLive`), the made page at
+  that path, once it's been published. `nil` when it's neither, which
+  the site's page draws as not found (`Billboard.PageNotFound`): a made
+  page stays off the site until its first publish.
   """
   @spec for_route(String.t(), String.t()) :: Page.t() | nil
   def for_route(route, path) do
     case fetch(route) do
       %Page{made: false} = page -> page
-      _none -> Enum.find(pages(), &(&1.made and &1.pattern == path))
+      _none -> Enum.find(pages(), &(&1.made and &1.pattern == path and published?(path)))
     end
   end
+
+  defp published?(pattern), do: Billboard.Pages.published?(pattern)
 
   @doc "The page for route `pattern` (`nil` for the library), or `nil`."
   @spec fetch(String.t() | nil) :: Page.t() | nil

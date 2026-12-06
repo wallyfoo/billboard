@@ -64,11 +64,13 @@ defmodule Billboard.MadePagesTest do
     for {address, problem} <- [
           {"/", "give the page an address"},
           {"/Capitals", "lowercase"},
-          {"/two/parts", "lowercase"},
+          {"/two//parts", "lowercase"},
+          {"/trailing/", "lowercase"},
           {"/double--hyphen", "lowercase"},
           {"/about", "already one of the site's addresses"},
           {"/admin", "already one of the site's addresses"},
-          {"/" <> String.duplicate("a", 60), "60 characters"}
+          {"/admin/pages-of-mine", "already one of the site's addresses"},
+          {"/" <> String.duplicate("a", 100), "100 characters"}
         ] do
       assert NewAddress.problem(address) =~ problem, address
       assert {:error, _} = make(address)
@@ -76,6 +78,8 @@ defmodule Billboard.MadePagesTest do
 
     assert {:error, %{errors: [%{field: :pattern}]}} = make("/taken")
     assert NewAddress.problem("/adhd-in-girls-2") == nil
+    assert NewAddress.problem("/services/adhd-in-girls") == nil
+    assert NewAddress.problem("/about/our-team") == nil
   end
 
   test "a page needs a name" do
@@ -98,9 +102,25 @@ defmodule Billboard.MadePagesTest do
     assert NewAddress.from_label("Self-care -- basics") == "/self-care-basics"
   end
 
-  test "the catch-all route finds a made page by its path, and a site's page by its route" do
-    {:ok, _} = make("/adhd-in-girls")
+  test "an address follows a page's name after the part of the site it goes in" do
+    assert NewAddress.from_label("ADHD in girls", "/services") == "/services/adhd-in-girls"
+    assert NewAddress.from_label("ADHD in girls", "/services/") == "/services/adhd-in-girls"
+    assert NewAddress.from_label("ADHD in girls", "/") == "/adhd-in-girls"
+    assert NewAddress.from_label("ADHD in girls", nil) == "/adhd-in-girls"
 
+    long = NewAddress.from_label(String.duplicate("word ", 30), "/" <> String.duplicate("b", 60))
+    assert String.length(long) <= 100
+    assert NewAddress.problem(long) == nil
+  end
+
+  test "the catch-all route finds a published made page by its path, and a site's page by its route" do
+    {:ok, _} = make("/adhd-in-girls")
+    assert Directory.for_route("/:slug", "/adhd-in-girls") == nil
+
+    {:ok, _} =
+      Pages.put_page("/adhd-in-girls", [%{type: :hero, content: %{heading: "Girls"}}], @opts)
+
+    assert Pages.published?("/adhd-in-girls")
     assert Directory.for_route("/:slug", "/adhd-in-girls").label == "ADHD in girls"
     assert Directory.for_route("/about", "/about").label == "About"
     assert Directory.for_route("/:slug", "/nowhere") == nil

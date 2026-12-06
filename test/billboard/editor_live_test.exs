@@ -20,6 +20,8 @@ defmodule Billboard.EditorLiveTest do
     lv
   end
 
+  defp section_in(version, key), do: Enum.find(version.sections, &(&1.key == key))
+
   defp keys(pattern), do: Enum.map(Pages.page_for(pattern).sections, & &1.key)
 
   defp draft(pattern) do
@@ -689,7 +691,7 @@ defmodule Billboard.EditorLiveTest do
     test "with no changes, the bar says how to start, and offers nothing to publish" do
       lv = editor("/about")
 
-      assert has_element?(lv, "#draft-status[role='status']", "Click any section to change it.")
+      assert has_element?(lv, "#draft-status[role='status']", "Click any content block to edit.")
       assert has_element?(lv, "#discard-changes[disabled]")
       assert has_element?(lv, "#commit-changes[disabled]")
     end
@@ -1865,6 +1867,74 @@ defmodule Billboard.EditorLiveTest do
       assert Enum.map(points_content().points, & &1.surface) == [nil, "loud"]
       assert has_element?(lv, "#edit-also-here .bb-card.bb-surface-loud[data-surface='loud']")
       assert has_element?(lv, "#section-item-points-1-surface option[value='loud'][selected]")
+    end
+  end
+
+  describe "a section's link" do
+    setup do: about!()
+
+    test "copies the page's address and the section's id, as its link name or its key" do
+      lv = editor("/about")
+
+      open(lv, "story")
+      assert has_element?(lv, "#section-copy-link[data-link='/about#story']")
+
+      open(lv, "whats-on")
+      assert has_element?(lv, "#section-copy-link[data-link='/about#section-whats-on']")
+
+      open(lv, "hero")
+      assert has_element?(lv, "#section-copy-link[data-link='/about#page-hero']")
+    end
+
+    test "is named for its heading once one's written, and keeps the name" do
+      lv = editor("/about")
+      open(lv, "whats-on")
+
+      edit_words(lv, "head.heading", "Late *opening* hours")
+      assert section_in(draft("/about"), "whats-on").anchor == "late-opening-hours"
+      assert has_element?(lv, "#section-copy-link[data-link='/about#late-opening-hours']")
+
+      # A link copied to it keeps working when the heading changes.
+      edit_words(lv, "head.heading", "Open late")
+      assert section_in(draft("/about"), "whats-on").anchor == "late-opening-hours"
+    end
+
+    test "takes a number after a name another section of the page has" do
+      lv = editor("/about")
+      open(lv, "whats-on")
+
+      edit_words(lv, "head.heading", "Story")
+      assert section_in(draft("/about"), "whats-on").anchor == "story-2"
+    end
+
+    test "isn't named for filler" do
+      lv = editor("/about")
+      add(lv, "band")
+
+      band =
+        Enum.find(
+          draft("/about").sections,
+          &(&1.content.type == :band and &1.anchor == nil and &1.key != "late-opening")
+        )
+
+      open(lv, band.key)
+
+      edit_words(lv, "body", "Open till late.")
+      assert section_in(draft("/about"), band.key).anchor == nil
+    end
+  end
+
+  describe "reviews the site gives" do
+    setup do: about!()
+
+    # The shop's data module gives Reviews rows, so its own wait unshown.
+    test "aren't added to in the editor, and an empty list says where they come from" do
+      lv = editor("/about")
+      add(lv, "reviews")
+
+      assert has_element?(lv, "#section-editor")
+      refute has_element?(lv, "#section-add-reviews")
+      assert has_element?(lv, "[data-edit-section]", "the site has no reviews to show here yet.")
     end
   end
 end

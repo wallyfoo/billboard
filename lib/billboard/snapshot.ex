@@ -3,7 +3,9 @@ defmodule Billboard.Snapshot do
   What each builder page shows visitors, read in one go: its live
   version, with its sections and their children, once it has been
   committed (`pages`), and its starter until then (`starters`), and the
-  pages the admin made in the editor (`made`, `Billboard.Directory`).
+  pages the admin made in the editor (`made`, `Billboard.Directory`), and,
+  on a site that keeps them, the old addresses that forward to new ones
+  (`redirects`, `Billboard.Redirects`), less any a page now holds.
   `Billboard.Cache` holds one.
 
   Starters are built here, once per snapshot, rather than on every
@@ -24,14 +26,15 @@ defmodule Billboard.Snapshot do
 
   alias Billboard.Directory
 
-  defstruct pages: %{}, starters: %{}, made: []
+  defstruct pages: %{}, starters: %{}, made: [], redirects: %{}
 
   @type pattern :: String.t() | nil
 
   @type t :: %__MODULE__{
           pages: %{pattern() => struct()},
           starters: %{pattern() => struct()},
-          made: [Billboard.Directory.Page.t()]
+          made: [Billboard.Directory.Page.t()],
+          redirects: %{String.t() => String.t()}
         }
 
   @doc """
@@ -47,13 +50,15 @@ defmodule Billboard.Snapshot do
 
     Enum.each(live, fn {pattern, version} -> warn_retired(pattern, version) end)
     made = made()
+    pages = Directory.with_made(Billboard.Site.pages(), made)
 
     %__MODULE__{
       pages: live,
       made: made,
+      redirects: redirects(pages),
       starters:
         for(
-          %{pattern: pattern} <- Directory.with_made(Billboard.Site.pages(), made),
+          %{pattern: pattern} <- pages,
           not Map.has_key?(live, pattern),
           {:ok, starter} <- [starter(pattern)],
           into: %{},
@@ -75,6 +80,23 @@ defmodule Billboard.Snapshot do
         |> Enum.map(
           &%Directory.Page{pattern: &1.pattern, label: &1.label, kind: kind, made: true}
         )
+    end
+  end
+
+  # The redirects, on a site that keeps them, less those from an address
+  # a page holds now, which is that page's.
+  defp redirects(pages) do
+    case Billboard.Site.redirect_resource() do
+      nil ->
+        %{}
+
+      resource ->
+        held = MapSet.new(pages, & &1.pattern)
+
+        for %{from: from, to: to} <- Ash.read!(resource, authorize?: false),
+            not MapSet.member?(held, from),
+            into: %{},
+            do: {from, to}
     end
   end
 
@@ -115,4 +137,8 @@ defmodule Billboard.Snapshot do
   @spec page(t(), pattern()) :: struct() | nil
   def page(%__MODULE__{pages: pages, starters: starters}, pattern),
     do: Map.get(pages, pattern) || Map.get(starters, pattern)
+
+  @doc "Whether the page at route `pattern` has a live version: whether it's been published."
+  @spec published?(t(), pattern()) :: boolean()
+  def published?(%__MODULE__{pages: pages}, pattern), do: Map.has_key?(pages, pattern)
 end

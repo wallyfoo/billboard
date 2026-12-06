@@ -1309,10 +1309,16 @@ defmodule Billboard.EditorLive.SectionEditor do
 
     content_form = EditorFields.content_form(assigns.form)
 
+    # A field the site's rows stand in for isn't offered: visitors never
+    # see it (`Billboard.Sections.replaced_fields/2`).
+    replaced = Map.get(assigns, :replaced, [])
+
     shown =
       specs
       |> EditorFields.binding_notes(content_form)
-      |> Enum.reject(fn {_field, spec} -> EditorFields.hidden?(content_form, spec) end)
+      |> Enum.reject(fn {field, spec} ->
+        field in replaced or EditorFields.hidden?(content_form, spec)
+      end)
 
     as = fn spec -> Keyword.get(spec, :as, :text) end
 
@@ -1344,6 +1350,7 @@ defmodule Billboard.EditorLive.SectionEditor do
         columns?: section.content.type == :columns,
         shared?: shared?,
         library_key: library_key(section, assigns.page),
+        link: link(section, Map.get(assigns, :link_path), assigns.library),
         uses: uses(section, assigns.page, assigns.uses),
         photo?: photo?,
         # One layout, or none, is a choice the site has made, as a select
@@ -1437,6 +1444,35 @@ defmodule Billboard.EditorLive.SectionEditor do
               Two columns <span aria-hidden="true">›</span>
             </button>
             <p class="mr-1 font-semibold">{@name}</p>
+            <button
+              :if={@link}
+              id="section-copy-link"
+              type="button"
+              phx-hook=".CopyLink"
+              phx-mounted={JS.ignore_attributes(["data-copied"])}
+              data-link={@link}
+              title="Copy link to this section"
+              aria-label="Copy link to this section"
+              class={[EditorFields.setting_button_class(), "group"]}
+            >
+              <Components.icon name="hero-link-mini" class="size-4" />
+              <span class="hidden group-data-copied:inline" aria-live="polite">Copied</span>
+            </button>
+            <script :type={Phoenix.LiveView.ColocatedHook} name=".CopyLink">
+              export default {
+                mounted() {
+                  this.el.addEventListener("click", () => {
+                    const url = new URL(this.el.dataset.link, window.location.origin).href
+                    navigator.clipboard.writeText(url).then(() => {
+                      this.el.dataset.copied = ""
+                      clearTimeout(this.timer)
+                      this.timer = setTimeout(() => delete this.el.dataset.copied, 1600)
+                    })
+                  })
+                },
+                destroyed() { clearTimeout(this.timer) }
+              }
+            </script>
 
             <button
               :if={@moves[:remove]}
@@ -1805,6 +1841,23 @@ defmodule Billboard.EditorLive.SectionEditor do
 
   # The library section this section is: a Shared section's, on a page,
   # or the section itself, in the library.
+  # The address of the section on its page, for Copy link: the page's,
+  # then the id the section is drawn with there: the hero's own, a shared
+  # section's library section's, or its own anchor or key's. The library
+  # has no page, so no link.
+  defp link(_section, nil, _library), do: nil
+
+  defp link(%{content: %{type: :hero}}, path, _library), do: path <> "#page-hero"
+
+  defp link(%{content: %{type: :shared, value: %{key: key}}}, path, library) do
+    case Enum.find(library || [], &(&1.key == key)) do
+      nil -> nil
+      library_section -> path <> "#" <> Billboard.Section.dom_id(library_section)
+    end
+  end
+
+  defp link(section, path, _library), do: path <> "#" <> Billboard.Section.dom_id(section)
+
   defp library_key(%{content: %{type: :shared, value: %{key: key}}}, _page), do: key
   defp library_key(section, %{kind: :library}), do: section.key
   defp library_key(_section, _page), do: nil

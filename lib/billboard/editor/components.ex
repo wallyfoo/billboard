@@ -19,7 +19,8 @@ defmodule Billboard.Editor.Components do
 
   @doc """
   A message: a paper bar with a hairline and the editor's ink on its
-  left edge, or the error colour for an error. A click closes it.
+  left edge, or the error colour for an error, in the bottom corner, clear
+  of the editor's bar and its Publish. A click closes it.
   """
   attr :id, :string, doc: "the optional id of flash container"
   attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
@@ -38,7 +39,7 @@ defmodule Billboard.Editor.Components do
       id={@id}
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
       role="alert"
-      class="fixed top-4 right-4 left-4 z-50 sm:left-auto sm:w-96"
+      class="fixed right-4 bottom-4 left-4 z-50 sm:left-auto sm:w-96"
       {@rest}
     >
       <div class={[
@@ -243,7 +244,7 @@ defmodule Billboard.Editor.Components do
       <select
         id={@id}
         name={@name}
-        class={[field_classes(@errors), "cursor-pointer appearance-none"]}
+        class={[field_classes(@errors), "min-h-11 cursor-pointer appearance-none"]}
         multiple={@multiple}
         {@rest}
       >

@@ -169,12 +169,6 @@
   background: var(--bb-edit-error);
 }
 
-/* In the page editor, messages hang below its bar (--bb-edit-bar-height,
-   kept by the bar), not over its Discard and Publish. */
-.bb-editor .bb-editor-flash [role="alert"] {
-  top: calc(var(--bb-edit-bar-height, 0px) + 16px);
-}
-
 /* The page editor's canvas (Billboard.EditorLive): the page, drawn with
    each section in a wrapper (Billboard.Sections.section/1) and the hero
    marked on its own <section>, both with data-edit-section and

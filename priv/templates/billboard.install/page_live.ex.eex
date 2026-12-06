@@ -10,10 +10,13 @@ defmodule <%= inspect(@page_live) %> do
   for everyone reading it.
 
   On a site whose admins make pages in the editor (`new_pages:` in
-  `use Billboard.Site`), route `live "/:slug", BillboardPageLive` here
+  `use Billboard.Site`), route `live "/*path", BillboardPageLive` here
   too, after every other route in the session, and it draws the made
   page at that address, or a 404 for an address with none
-  (`Billboard.PageNotFound`).
+  (`Billboard.PageNotFound`). On a site that keeps redirects
+  (`Billboard.Redirects`), a visitor who follows a link within the site
+  to an old address is sent on to its page's new one here, as
+  `Billboard.Plugs.Redirect` sends on one who asks for it.
   """
   use <%= @web %>, :live_view
 
@@ -28,12 +31,19 @@ defmodule <%= inspect(@page_live) %> do
   @impl true
   def handle_params(_params, uri, socket) do
     %URI{path: path, host: host} = URI.parse(uri)
-    pattern = page!(socket.router, path, host).pattern
 
-    {:noreply,
-     socket
-     |> assign(pattern: pattern, current_path: path, library: Pages.page_for(nil))
-     |> load(Pages.page_for(pattern))}
+    case Billboard.Redirects.target(path) do
+      nil ->
+        pattern = page!(socket.router, path, host).pattern
+
+        {:noreply,
+         socket
+         |> assign(pattern: pattern, current_path: path, library: Pages.page_for(nil))
+         |> load(Pages.page_for(pattern))}
+
+      to ->
+        {:noreply, push_navigate(socket, to: to, replace: true)}
+    end
   end
 
   # Every publish refreshes billboard's cache, and every open page hears
@@ -115,7 +125,7 @@ defmodule <%= inspect(@page_live) %> do
   # No page for the route: on the catch-all, an address no page holds
   # yet, which is not found, and otherwise a route the site forgot.
   defp not_found!(route, path) do
-    if Billboard.Site.new_pages() && String.contains?(route, ":"),
+    if Billboard.Site.new_pages() && String.contains?(route, [":", "*"]),
       do: raise(Billboard.PageNotFound, path: path),
       else: unrouted!(path)
   end

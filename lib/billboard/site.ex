@@ -57,7 +57,10 @@ defmodule Billboard.Site do
       `use Billboard.Domain`.
     * `resources` names its page record, versions, sections, and content
       union: modules that do `use Billboard.Page`, `Billboard.Version`,
-      `Billboard.Section`, and `Billboard.Content`.
+      `Billboard.Section`, and `Billboard.Content`. It may also name a
+      `redirect:`, a module that does `use Billboard.Redirect`, so that a
+      page that moves leaves its old address forwarding to its new one
+      (`Billboard.Redirects`).
     * `components` is its components, in palette order: the whole
       palette, billboard's stock components (`Billboard.Components.Hero`
       and the rest) among the site's own wherever it lists them. The
@@ -100,10 +103,15 @@ defmodule Billboard.Site do
       one of its messages give as an example. It's `"/about"` unless the
       site says.
     * `new_pages` is the kind of the pages admins make in the editor, at
-      addresses of one word or more, such as `/adhd-in-girls`, which the
-      site's router sends to a catch-all route (Page kinds, "Pages the
+      addresses of one word or more, such as `/adhd-in-girls`, or of
+      several parts, such as `/services/adhd-in-girls`, which the site's
+      router sends to a catch-all route (Page kinds, "Pages the
       admin makes"). Without it, the editor makes none, and the site's
       pages are the ones in `pages do … end`.
+    * `site_map` names its `Billboard.SiteMap`: the site's menu, nested,
+      which the editor's page picker follows, and where a page the admin
+      makes may go in it. Without one, the picker lists the pages in
+      order, and a made page goes in no menu.
 
   The site module answers with its options, never with functions that
   call the site's other modules. Billboard reads the modules an answer
@@ -139,7 +147,7 @@ defmodule Billboard.Site do
   ## Overriding in tests
 
   A test can override the surfaces, offers, options, rules, kinds,
-  palette, and `new_pages` under the site module's key in its application's env:
+  palette, `new_pages`, and `site_map` under the site module's key in its application's env:
 
       config :my_site, MySite.Billboard,
         surfaces: [%{name: "bg", label: "Background"}, %{name: "night", label: "Night"}],
@@ -147,7 +155,7 @@ defmodule Billboard.Site do
         options: [points: [look: [:rows, :cards]]],
         rules: [MyTest.GroundRule]
 
-  `:new_pages` replaces the site's, and `nil` turns it off.
+  `:new_pages` and `:site_map` replace the site's, and `nil` turns them off.
   `:surfaces` replaces the whole list, and its first is the page's own.
   With it, `:offered` is the whole offer, since the site's names wouldn't
   be among the test's. Without it, `:offered` is merged over the site's
@@ -255,6 +263,9 @@ defmodule Billboard.Site do
   @doc "The kind of the pages admins make in the editor, or nil when they make none."
   @callback new_pages() :: atom() | nil
 
+  @doc "The site's menu, for the editor (`Billboard.SiteMap`), or nil."
+  @callback site_map() :: module() | nil
+
   @optional_callbacks pages: 0,
                       resources: 0,
                       domain: 0,
@@ -269,6 +280,7 @@ defmodule Billboard.Site do
                       layout: 0,
                       page_events: 0,
                       new_pages: 0,
+                      site_map: 0,
                       kinds: 0,
                       palette: 0,
                       example_path: 0
@@ -384,6 +396,10 @@ defmodule Billboard.Site do
       def new_pages,
         do: Keyword.get(__billboard_env__(), :new_pages, @billboard_answers[:new_pages])
 
+      @impl Billboard.Site
+      def site_map,
+        do: Keyword.get(__billboard_env__(), :site_map, @billboard_answers[:site_map])
+
       @doc false
       def __billboard_env__, do: Application.get_env(unquote(otp_app), __MODULE__, [])
 
@@ -408,7 +424,8 @@ defmodule Billboard.Site do
                      kinds: 0,
                      palette: 0,
                      example_path: 0,
-                     new_pages: 0
+                     new_pages: 0,
+                     site_map: 0
     end
   end
 
@@ -496,6 +513,18 @@ defmodule Billboard.Site do
   """
   @spec new_pages() :: atom() | nil
   def new_pages, do: optional(:new_pages, nil)
+
+  @doc """
+  The site's redirect resource (`redirect:` in its `resources:`, a module
+  that does `use Billboard.Redirect`), or nil for a site that keeps no
+  redirects (`Billboard.Redirects`).
+  """
+  @spec redirect_resource() :: module() | nil
+  def redirect_resource, do: Keyword.get(optional(:resources, []) || [], :redirect)
+
+  @doc "The site's menu module (`site_map:`, a `Billboard.SiteMap`), or nil."
+  @spec site_map() :: module() | nil
+  def site_map, do: optional(:site_map, nil)
 
   @doc "The DOM ids the site's own markup uses, each list empty for a site that doesn't say."
   @spec reserved_ids() :: reserved_ids()

@@ -61,17 +61,29 @@ defmodule Billboard.EditorLive.Filler do
   issues.
   """
   @spec warnings([map()]) :: [Billboard.Rule.issue()]
-  def warnings(sections) do
+  def warnings(sections, data \\ %{}) do
     texts = texts()
 
     for section <- Enum.flat_map(sections, &[&1 | children(&1)]),
         not Billboard.Content.Retired.retired?(section),
-        text = Enum.find(strings(section.content.value), &(&1 in texts)),
+        text = Enum.find(strings(read(section, data)), &(&1 in texts)),
         do: %{
           level: :warning,
           key: section.key,
           message: "hasn't been written yet; it still says “#{text}”"
         }
+  end
+
+  # The section's content as visitors see it: without the fields the
+  # site's rows stand in for (`Billboard.Sections.replaced_fields/2`),
+  # whose words nobody reads.
+  defp read(section, data) do
+    with {:ok, rows} <- Map.fetch(data, section.key),
+         [_ | _] = replaced <- Billboard.Sections.replaced_fields(section, rows) do
+      section.content.value |> Map.from_struct() |> Map.drop(replaced)
+    else
+      _none -> section.content.value
+    end
   end
 
   defp children(%{children: children}) when is_list(children), do: children

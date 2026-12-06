@@ -1,6 +1,6 @@
 defmodule Billboard.Page.Made do
   @moduledoc """
-  Keeps renaming and deleting to the pages the admin made
+  Keeps renaming, moving, and deleting to the pages the admin made
   (`Billboard.Pages.make_page/2`), which have a `label`. A page from the
   site's `pages do … end`, and the shared-sections library, are the
   site's, in code.
@@ -17,6 +17,6 @@ defmodule Billboard.Page.Made do
       {:error,
        InvalidAttribute.exception(
          field: :pattern,
-         message: "only a page made in the editor can be renamed or deleted there"
+         message: "only a page made in the editor can be renamed, moved, or deleted there"
        )}
 end

@@ -86,6 +86,7 @@ defmodule Billboard.Section do
           primary? true
           accept [:anchor, :content, :surface]
           require_atomic? false
+          change Billboard.Section.Changes.NameLink
           validate Billboard.Section.Validations.DraftOnly, before_action?: true
           validate Billboard.Section.Validations.AnchorAvailable
           validate Billboard.Section.Validations.SurfaceOffered

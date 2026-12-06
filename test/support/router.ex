@@ -22,7 +22,7 @@ defmodule Billboard.Test.Router do
       billboard_editor "/pages", back: {"Admin", "/admin"}
       # The catch-all a site routes its made pages to, which the editor
       # checks a new page's address against.
-      live "/:slug", Billboard.Test.ProbeLive
+      live "/*path", Billboard.Test.ProbeLive
     end
   end
 end

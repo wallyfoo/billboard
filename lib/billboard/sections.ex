@@ -118,6 +118,22 @@ defmodule Billboard.Sections do
   defp exports?(module, name, arity),
     do: Code.ensure_loaded?(module) and function_exported?(module, name, arity)
 
+  @doc """
+  The fields of `section` that `data`, the site's rows for it, stand in
+  for (`c:Billboard.Renderer.replaced_by_data/2`): none for a renderer
+  that doesn't say.
+  """
+  @spec replaced_fields(map(), term()) :: [atom()]
+  def replaced_fields(%{content: %{type: :retired}}, _data), do: []
+
+  def replaced_fields(section, data) do
+    module = Renderer.for!(section.content.type)
+
+    if exports?(module, :replaced_by_data, 2),
+      do: module.replaced_by_data(section.content.value, data),
+      else: []
+  end
+
   # What a stand-in says, after "Nothing to show yet:": the renderer's
   # words, or, for one that doesn't say, that it draws nothing here.
   defp nothing_to_show(module, content, ctx) do
@@ -511,6 +527,8 @@ defmodule Billboard.Sections do
       editor_path={@editor.editor_path}
       library={@editor.library}
       issues={for issue <- Map.get(@editor, :issues, []), issue.key == @section.key, do: issue}
+      replaced={replaced_fields(@section, get_in(@editor, [:data, @section.key]))}
+      link_path={Map.get(@editor, :current_path)}
       moves={Map.get(@editor, :moves, %{})}
       parent={Map.get(@editor, :parent)}
       uses={Map.get(@editor, :uses, %{})}
